@@ -1,16 +1,17 @@
 # printrow
 
-Browser label designer for KNAON Y50P and NIIMBOT B1 thermal printers that batch-prints CSV rows over Web Bluetooth.
+Browser label designer for KNAON Y50P, NIIMBOT B1 and Labeer Y43BT thermal printers that batch-prints CSV rows over Web Bluetooth.
 
 [![protocol](https://img.shields.io/badge/protocol-yplib-blue)](https://github.com/slastra/yplib)
 [![protocol](https://img.shields.io/badge/protocol-nblib-blue)](https://github.com/slastra/nblib)
+[![protocol](https://img.shields.io/badge/protocol-tsplib-blue)](https://github.com/slastra/tsplib)
 [![license](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
 ![The printrow editor: a yellow label carrying a package icon, a product name, and a Code 128 barcode, with SKU, price and barcode data resolved live from the imported CSV shown in the column panel alongside](docs/screenshot.jpg)
 
 Live: **[printrow.lastra.us](https://printrow.lastra.us)**
 
-No drivers, no installs, no print server: design a label in the browser, bind `{{variables}}` to CSV columns, and batch-print to a **KNAON Y50P** or a **NIIMBOT B1** thermal printer directly from the page.
+No drivers, no installs, no print server: design a label in the browser, bind `{{variables}}` to CSV columns, and batch-print to a **KNAON Y50P**, a **NIIMBOT B1** or a **Labeer Y43BT** thermal printer directly from the page.
 
 ## Features
 
@@ -25,7 +26,7 @@ No drivers, no installs, no print server: design a label in the browser, bind `{
   <img src="src/lib/assets/printer.png" alt="A KNAON Y50P thermal printer, lid closed, presenting a freshly printed label that reads PRINTROW above a barcode" width="440">
 </p>
 
-Both printers below have printed real labels from this app.
+All three printers below have printed real labels from this app.
 
 ### KNAON Y50P
 
@@ -41,6 +42,12 @@ This hardware is white-labelled, so the printer on your desk may carry a differe
 
 Confirmed printing with the top-edge feed direction. The `left` direction, and the full range of stock types and densities, follow the protocol but have not each been run on real hardware.
 
+### Labeer Y43BT
+
+A 4 in shipping-label printer at 203 dpi, verified on 4 × 6 in gap stock. It speaks plain TSPL, but its BLE module hides it: the `0x18F0` service it advertises accepts writes and ignores them, and the printer is actually on `ff00`, where every write costs a credit the printer hands back. The same unit is sold as Joysea and Forc.
+
+It advertises twice, as `Y43BT-XXXX` and `Y43BT-XXXX_LE`; pick the `_LE` one in Chrome's chooser. It answers no status query, so the status dot stays grey; a printer that stops taking data still fails the job rather than hanging it. Label sizes here are whole millimetres, so 4 in stock is 102 mm and 1 in is 25. 2 × 1 in stock has printed but jammed on adhesive in the paper path, so small stock is not yet verified end to end.
+
 **Have a different NIIMBOT?** Only the B1 is supported here. For the rest of the family use [niimblue](https://github.com/MultiMote/niimblue), a browser label designer built on [niimbluelib](https://github.com/MultiMote/niimbluelib).
 
 ## Browser support
@@ -51,14 +58,14 @@ Discovery deliberately filters by device name, never by service UUID: a service-
 
 ## How it works
 
-Both printers speak proprietary framed binary protocols (the Y50P through [yplib](https://github.com/slastra/yplib), the B1 through [nblib](https://github.com/slastra/nblib)), and neither has fonts or barcode symbologies. They accept nothing but a 1-bit bitmap. Everything is rendered host-side, which is what makes the preview trustworthy:
+The Y50P and B1 speak proprietary framed binary protocols (through [yplib](https://github.com/slastra/yplib) and [nblib](https://github.com/slastra/nblib)) and accept nothing but a 1-bit bitmap. The Y43BT speaks TSPL through [tsplib](https://github.com/slastra/tsplib), which has fonts and barcodes of its own, but they go unused: it gets a bitmap too. Everything is rendered host-side, which is what makes the preview trustworthy:
 
 - **A zod model is the single source of truth**; Konva is a view of it. The same node builder feeds the editor canvas and the print rasterizer, so they cannot drift.
 - **The preview renders at the printer's real resolution**: 203 dpi, hard 1-bit threshold, Atkinson dithering for photos. The dot grid on screen _is_ the label, stair-steps and all.
 - **Barcodes snap their module grid to whole printer dots** at any element size. Fractional modules are what make scaled barcodes both blurry and marginal under a scanner.
 - **Stock colour and die-cut shape are preview-only.** The head burns black onto whatever stock is loaded; a coloured background reaching the thresholder would print the label solid black.
 - **Transport**: BLE GATT writes in 20-byte chunks with pacing, with bidirectional status (ready / cover open / out of paper) polled between labels.
-- **One driver seam** covers both printers, because below it they are shaped nothing alike: YPL streams a framed raster one way, NIIMBOT holds a request/response conversation with a reply expected per command. The app hands a driver a canvas; everything under that belongs to the protocol library.
+- **One driver seam** covers all three printers, because below it they are shaped nothing alike: YPL streams a framed raster one way, NIIMBOT holds a request/response conversation with a reply expected per command, and the Y43BT takes plain TSPL metered out by write credits. The app hands a driver a canvas; everything under that belongs to the protocol library.
 
 Both wire formats are unforgiving in the same specific way, worth knowing if you fork this: a raster row that isn't the width the printer was told to expect shifts everything after it and can hang the firmware. Both libraries refuse to encode one rather than transmit it.
 
@@ -75,7 +82,7 @@ bun test src       # editor undo history, template library, print feed and trim,
 bun run check      # svelte-check
 ```
 
-Stack: SvelteKit 3 · Svelte 5 runes · Tailwind 4 · shadcn-svelte · Konva · zod · bwip-js · lucide · yplib · nblib · bun
+Stack: SvelteKit 3 · Svelte 5 runes · Tailwind 4 · shadcn-svelte · Konva · zod · bwip-js · lucide · yplib · nblib · tsplib · bun
 
 ## Deploying
 
@@ -94,6 +101,8 @@ There is no database and nothing to persist server-side (templates live in the b
 The Y50P protocol lives in **[yplib](https://github.com/slastra/yplib)**, reverse-engineered from HCI snoops of the manufacturer's Android app and verified by rebuilding whole print sessions byte for byte. Its `FINDINGS.md` is the full derivation.
 
 The B1 protocol lives in **[nblib](https://github.com/slastra/nblib)**, a port of **[niimbluelib](https://github.com/MultiMote/niimbluelib)** (MIT) by [MultiMote](https://github.com/MultiMote); the reverse-engineering of the NIIMBOT format is entirely their work. nblib exists to be browser-only, dependency-free ESM that discovers by device name rather than by service UUID; its encoder is verified byte for byte against niimbluelib's across hundreds of rasters. Its `ACKNOWLEDGEMENTS.md` records what came from where.
+
+The Y43BT's BLE interface was mapped by probing the hardware directly; **[tsplib](https://github.com/slastra/tsplib)**'s `FINDINGS.md` records how.
 
 **Have a FlashToy U8?** Go to [Souukou/OpenBluetoothPrinter](https://github.com/Souukou/OpenBluetoothPrinter) (MIT), a separate derivation of the same protocol (they call it YPL) that targets that printer directly. Three status bits in `protocol.ts` come from their work and are credited there.
 

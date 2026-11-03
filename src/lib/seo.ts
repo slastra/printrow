@@ -43,7 +43,7 @@ export const SCHEMA = {
 		'Canvas label editor with text, barcodes, QR, images, icons and boxes',
 		'Bind {{variables}} straight to CSV columns, with no mapping step',
 		'Batch print a whole CSV, a single row, or a range',
-		'Prints to NIIMBOT B1 and KNAON Y50P over Web Bluetooth',
+		'Prints to NIIMBOT B1, KNAON Y50P and Labeer Y43BT over Web Bluetooth',
 		'Runs entirely in the browser — no server, no install, no account'
 	]
 };

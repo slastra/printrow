@@ -81,10 +81,15 @@
 						<strong class="font-medium text-foreground">NIIMBOT B1</strong> — prints 48 mm across the
 						head, not the 50 mm its stock is, so design to 48 mm or feed the label left edge first.
 					</li>
+					<li>
+						<strong class="font-medium text-foreground">Labeer Y43BT</strong>: a 4 in shipping-label
+						printer, verified on 4 × 6 in stock. Pick the <code>_LE</code> entry in the Bluetooth chooser.
+						It reports no status, so the dot stays grey.
+					</li>
 				</ul>
 				<p class="text-xs text-muted-foreground">
-					Pick the target printer in the label panel: it sets the printable width, and the two
-					models disagree by 2 mm.
+					Pick the target printer in the label panel: it sets the printable width, and no two models
+					agree on it.
 				</p>
 				<p class="text-xs text-muted-foreground">
 					The NIIMBOT protocol was reverse-engineered by

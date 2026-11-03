@@ -2,7 +2,7 @@ import { LabelType, type PrintDirection } from '@slastra/nblib';
 
 export type { PrintDirection };
 
-export type PrinterId = 'y50p' | 'b1';
+export type PrinterId = 'y50p' | 'b1' | 'y43';
 
 export interface LabelTypeOption {
 	value: number;
@@ -21,9 +21,9 @@ export interface LabelTypeOption {
  * dragging Web Bluetooth into the SSR bundle.
  *
  * The head width is the field that matters most: it is a HARD cap on whichever
- * of the label's dimensions crosses the head, and the two supported printers
- * disagree about it by 2 mm — exactly enough to make a 50 mm template
- * unprintable on one of them.
+ * of the label's dimensions crosses the head, and the supported printers
+ * disagree about it: the Y50P and B1 by 2 mm, exactly enough to make a 50 mm
+ * template unprintable on one of them, and the Y43BT by twice the width.
  */
 export interface PrinterModel {
 	readonly id: PrinterId;
@@ -88,10 +88,36 @@ export const MODELS: Record<PrinterId, PrinterModel> = {
 			{ value: LabelType.Transparent, label: 'Transparent' }
 		],
 		defaultLabelType: LabelType.WithGaps
+	},
+	y43: {
+		id: 'y43',
+		name: 'Labeer Y43BT',
+		blurb: '4 in wide, 203 dpi. A 4 × 6 shipping printer that also takes small stock.',
+		dotsPerMm: 8,
+		// Verified to print at least the full 101.6 mm of 4 in stock; the true head
+		// is wider still but unmeasured. 816 dots is 102 mm, because label sizes
+		// here are whole millimetres and 4 in rounds up to 102. The printer clips
+		// the last fraction of a millimetre itself, so nothing is refused for it.
+		printheadDots: 816,
+		stockDots: 816,
+		maxHeightMm: 200,
+		// TSPL carries density and stock type. Its DIRECTION is a half turn, not
+		// the quarter turn the feed-direction control means, so that stays off.
+		features: { direction: false, density: true, labelType: true },
+		densityRange: [0, 15],
+		defaultDensity: 8,
+		// Values are this app's, mapped to TSPL media types in the driver. Only
+		// gap stock has been run on real hardware.
+		labelTypes: [
+			{ value: 0, label: 'Gap' },
+			{ value: 1, label: 'Black mark' },
+			{ value: 2, label: 'Continuous' }
+		],
+		defaultLabelType: 0
 	}
 };
 
-export const MODEL_LIST: PrinterModel[] = [MODELS.y50p, MODELS.b1];
+export const MODEL_LIST: PrinterModel[] = [MODELS.y50p, MODELS.b1, MODELS.y43];
 
 /** The widest stock of any supported model, which is what bounds the schema. */
 export const MAX_STOCK_DOTS = Math.max(...MODEL_LIST.map((m) => m.stockDots));

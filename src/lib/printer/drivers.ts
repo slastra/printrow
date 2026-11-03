@@ -21,6 +21,17 @@ import {
 	hasBluetooth as nbHasBluetooth,
 	isSecureContext as nbIsSecure
 } from '@slastra/nblib/web-bluetooth';
+import {
+	buildLabel,
+	imageDataToRows as tsRows,
+	printJob as tsPrint,
+	type MediaType
+} from '@slastra/tsplib';
+import {
+	connect as tsConnect,
+	hasBluetooth as tsHasBluetooth,
+	isSecureContext as tsIsSecure
+} from '@slastra/tsplib/web-bluetooth';
 import { leadFeed, trimAcross } from './feed';
 import { MODELS, type PrintDirection, type PrinterId, type PrinterModel } from './models';
 
@@ -58,8 +69,9 @@ export interface PrintRunOptions {
 /**
  * A connected printer, in the vocabulary this app uses. Everything below the
  * seam — framing, rasterizing, chunking, pacing — belongs to the protocol
- * library behind it, and the two are shaped nothing alike: YPL streams a
- * framed raster one way, NIIMBOT holds a request/response conversation.
+ * library behind it, and the three are shaped nothing alike: YPL streams a
+ * framed raster one way, NIIMBOT holds a request/response conversation, and
+ * the Y43BT takes plain TSPL metered out by a credit channel.
  */
 export interface PrinterLink {
 	readonly deviceName: string;
@@ -190,4 +202,42 @@ const b1: PrinterDriver = {
 	}
 };
 
-export const DRIVERS: Record<PrinterId, PrinterDriver> = { y50p, b1 };
+/** The model's stock-type values, as TSPL names them. */
+const TSPL_MEDIA: Record<number, MediaType> = { 0: 'gap', 1: 'mark', 2: 'continuous' };
+
+const y43: PrinterDriver = {
+	model: MODELS.y43,
+	hasBluetooth: tsHasBluetooth,
+	isSecureContext: tsIsSecure,
+	async connect(onDisconnect) {
+		const link = await tsConnect({ onDisconnect });
+		return {
+			deviceName: link.deviceName,
+			disconnect: () => link.disconnect(),
+			// The printer answers no status query anyone has found, so the dot
+			// stays grey. A stalled job still fails: tsplib gives up when the
+			// printer stops handing back write credits.
+			readStatus: async () => ({ ready: null, text: 'unknown' }),
+			print(builds, { density, labelType, onProgress, signal }) {
+				const media = TSPL_MEDIA[labelType] ?? 'gap';
+				return tsPrint(
+					link,
+					builds.map((build) => async () => {
+						const cv = await build();
+						// TSPL is told the label size outright, so it comes from the
+						// canvas, which is the template's size in dots
+						return buildLabel(tsRows(imageData(cv)), {
+							widthMm: cv.width / MODELS.y43.dotsPerMm,
+							heightMm: cv.height / MODELS.y43.dotsPerMm,
+							media,
+							density
+						});
+					}),
+					{ onProgress, signal }
+				);
+			}
+		};
+	}
+};
+
+export const DRIVERS: Record<PrinterId, PrinterDriver> = { y50p, b1, y43 };

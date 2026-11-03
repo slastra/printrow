@@ -17,6 +17,7 @@
         "@fontsource/ibm-plex-mono": "^5.3.0",
         "@fontsource/pacifico": "^5.3.0",
         "@slastra/nblib": "^0.3.0",
+        "@slastra/tsplib": "^0.1.0",
         "@slastra/yplib": "^0.1.1",
         "bwip-js": "^4.11.4",
         "konva": "^10.9.0",
@@ -136,6 +137,8 @@
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.0.1", "", {}, "sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw=="],
 
     "@slastra/nblib": ["@slastra/nblib@0.3.0", "", {}, "sha512-mqPVZmFfMn8P9f6VGX1pTedhXUjSjgtJGaUpaA9OXxOqAOtHfhKjZcG+r2QOFPVmbAfc24xGVJkTQJoiQf8bLw=="],
+
+    "@slastra/tsplib": ["@slastra/tsplib@0.1.0", "", {}, "sha512-59LJx8JS0I7OYhXbbp8CwG7A5lZNaT766nNxWsL1jx4rUy6KCMHoG3c703p9DkEo3XUnsah7snXgyl5BJZuauA=="],
 
     "@slastra/yplib": ["@slastra/yplib@0.1.1", "", {}, "sha512-AeQ3hbq2v8RYwtdOYRdQM8rmv4XlI8Wh4Ef30s2Gush1M8e0iJ+qUArr7D5ichLmnUJ6ppvTEPG5e64AOmmsew=="],
 

@@ -4,7 +4,7 @@ import { MAX_STOCK_DOTS, MODELS, type PrinterId } from '#lib/printer/models.js';
 
 // All geometry is in printer dots — the editor stage, print renderer, and wire
 // format share one coordinate space, with zoom applied only at display time.
-// Both supported printers run at 8 dots/mm, so one grid serves both.
+// Every supported printer runs at 8 dots/mm, so one grid serves them all.
 //
 // The SCHEMA's width bound is the widest stock of any supported model; the
 // selected printer's own bound is enforced by the media picker and again at
@@ -79,7 +79,8 @@ export const MAX_LETTER_SPACING = 40;
 export const MIN_CUTOFF = 16;
 export const MAX_CUTOFF = 240;
 
-// Height is safe to vary — both printers take rows until the raster ends.
+// Height is safe to vary: YPL and NIIMBOT take rows until the raster ends, and
+// TSPL is told the length outright.
 // Width is capped by the selected printer's head, which is why the 48 mm
 // entries exist alongside the 50 mm ones rather than replacing them.
 export interface MediaPreset {
@@ -98,10 +99,17 @@ export const MEDIA_PRESETS: MediaPreset[] = [
 	{ label: '48 × 80 mm', wMm: 48, hMm: 80 },
 	{ label: '40 × 30 mm', wMm: 40, hMm: 30 },
 	{ label: '40 × 60 mm', wMm: 40, hMm: 60 },
-	{ label: '30 × 20 mm', wMm: 30, hMm: 20 }
+	{ label: '30 × 20 mm', wMm: 30, hMm: 20 },
+	// Inch stock, for the 4 in Y43BT. Sizes here are whole millimetres, so each
+	// is its nearest: 4 in is 101.6 mm and rounds to 102. The gap sensor finds
+	// the real label edge, so the fraction never accumulates down a roll.
+	{ label: '4 × 6 in', wMm: 102, hMm: 152 },
+	{ label: '4 × 4 in', wMm: 102, hMm: 102 },
+	{ label: '3 × 2 in', wMm: 76, hMm: 51 },
+	{ label: '2 × 1 in', wMm: 51, hMm: 25 }
 ];
 
-export const PRINTER_IDS = ['y50p', 'b1'] as const satisfies readonly PrinterId[];
+export const PRINTER_IDS = ['y50p', 'b1', 'y43'] as const satisfies readonly PrinterId[];
 export const PRINT_DIRECTIONS = ['top', 'left'] as const;
 
 /**
@@ -339,7 +347,7 @@ export const TemplateSchema = z.object({
 	version: z.literal(1).default(1),
 	id: z.string(),
 	name: z.string().min(1).default('Untitled label'),
-	// dots; width is capped by the 50 mm print head
+	// dots; width is capped by the widest stock any supported printer takes
 	width: z.number().int().min(MIN_SIZE).max(MAX_STOCK_DOTS).default(LABEL_W),
 	height: z
 		.number()
