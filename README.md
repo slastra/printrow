@@ -44,9 +44,9 @@ Confirmed printing with the top-edge feed direction. The `left` direction, and t
 
 ### Labeer Y43BT
 
-A 4 in shipping-label printer at 203 dpi, verified on 4 × 6 in gap stock. It speaks plain TSPL, but its BLE module hides it: the `0x18F0` service it advertises accepts writes and ignores them, and the printer is actually on `ff00`, where every write costs a credit the printer hands back. The same unit is sold as Joysea and Forc.
+A 4 in shipping-label printer at 203 dpi. It speaks plain TSPL, but its BLE module hides it: the `0x18F0` service it advertises accepts writes and ignores them, and the printer is actually on `ff00`, where every write costs a credit the printer hands back. The same unit is sold as Joysea and Forc.
 
-It advertises twice, as `Y43BT-XXXX` and `Y43BT-XXXX_LE`; pick the `_LE` one in Chrome's chooser. It answers no status query, so the status dot stays grey; a printer that stops taking data still fails the job rather than hanging it. Label sizes here are whole millimetres, so 4 in stock is 102 mm and 1 in is 25. 2 × 1 in stock has printed but jammed on adhesive in the paper path, so small stock is not yet verified end to end.
+It advertises twice, as `Y43BT-XXXX` and `Y43BT-XXXX_LE`; pick the `_LE` one in Chrome's chooser. It answers no status query, so the status dot stays grey; a printer that stops taking data still fails the job rather than hanging it. Label sizes here are whole millimetres, so 4 in stock is 102 mm and 1 in is 25. Verified on 4 × 6 in and 2 × 1 in gap stock; if small stock jams, look for adhesive left in the paper path.
 
 **Have a different NIIMBOT?** Only the B1 is supported here. For the rest of the family use [niimblue](https://github.com/MultiMote/niimblue), a browser label designer built on [niimbluelib](https://github.com/MultiMote/niimbluelib).
 

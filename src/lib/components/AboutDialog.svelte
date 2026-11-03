@@ -83,8 +83,8 @@
 					</li>
 					<li>
 						<strong class="font-medium text-foreground">Labeer Y43BT</strong>: a 4 in shipping-label
-						printer, verified on 4 × 6 in stock. Pick the <code>_LE</code> entry in the Bluetooth chooser.
-						It reports no status, so the dot stays grey.
+						printer, verified on 4 × 6 and 2 × 1 in stock. Pick the <code>_LE</code> entry in the Bluetooth
+						chooser. It reports no status, so the dot stays grey.
 					</li>
 				</ul>
 				<p class="text-xs text-muted-foreground">
