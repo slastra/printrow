@@ -134,7 +134,9 @@
 			>
 				<Select.Trigger class="w-full">
 					<PrinterIcon class="size-4 text-muted-foreground" />
-					{editor.model.name}
+					<!-- the trigger never wraps, so a long model name has to be allowed to
+					     shrink, or it pushes the chevron out of the box -->
+					<span class="min-w-0 flex-1 truncate text-left">{editor.model.name}</span>
 				</Select.Trigger>
 				<Select.Content>
 					{#each MODEL_LIST as m (m.id)}
