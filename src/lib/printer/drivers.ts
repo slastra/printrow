@@ -71,7 +71,8 @@ export interface PrintRunOptions {
  * seam — framing, rasterizing, chunking, pacing — belongs to the protocol
  * library behind it, and the three are shaped nothing alike: YPL streams a
  * framed raster one way, NIIMBOT holds a request/response conversation, and
- * the Y43BT takes plain TSPL metered out by a credit channel.
+ * the TSPL printers take plain TSPL down a BLE pipe, metered by credits where
+ * the printer returns them.
  */
 export interface PrinterLink {
 	readonly deviceName: string;
@@ -205,39 +206,57 @@ const b1: PrinterDriver = {
 /** The model's stock-type values, as TSPL names them. */
 const TSPL_MEDIA: Record<number, MediaType> = { 0: 'gap', 1: 'mark', 2: 'continuous' };
 
-const y43: PrinterDriver = {
-	model: MODELS.y43,
-	hasBluetooth: tsHasBluetooth,
-	isSecureContext: tsIsSecure,
-	async connect(onDisconnect) {
-		const link = await tsConnect({ onDisconnect });
-		return {
-			deviceName: link.deviceName,
-			disconnect: () => link.disconnect(),
-			// The printer answers no status query anyone has found, so the dot
-			// stays grey. A stalled job still fails: tsplib gives up when the
-			// printer stops handing back write credits.
-			readStatus: async () => ({ ready: null, text: 'unknown' }),
-			print(builds, { density, labelType, onProgress, signal }) {
-				const media = TSPL_MEDIA[labelType] ?? 'gap';
-				return tsPrint(
-					link,
-					builds.map((build) => async () => {
-						const cv = await build();
-						// TSPL is told the label size outright, so it comes from the
-						// canvas, which is the template's size in dots
-						return buildLabel(tsRows(imageData(cv)), {
-							widthMm: cv.width / MODELS.y43.dotsPerMm,
-							heightMm: cv.height / MODELS.y43.dotsPerMm,
-							media,
-							density
-						});
-					}),
-					{ onProgress, signal }
-				);
-			}
-		};
-	}
-};
+/**
+ * The TSPL printers share one BLE module family: TSPL on `ff00`/`ff02` and a
+ * flow channel on `ff03`. They differ in the name they advertise and in
+ * whether that flow channel ever hands a credit back.
+ */
+function tsplDriver(
+	model: PrinterModel,
+	link: { namePrefix: string; credits: boolean }
+): PrinterDriver {
+	return {
+		model,
+		hasBluetooth: tsHasBluetooth,
+		isSecureContext: tsIsSecure,
+		async connect(onDisconnect) {
+			const conn = await tsConnect({ ...link, onDisconnect });
+			return {
+				deviceName: conn.deviceName,
+				disconnect: () => conn.disconnect(),
+				// Neither printer answers a status query anyone has found, so the
+				// dot stays grey. With credits on, a stalled job still fails: tsplib
+				// gives up when the printer stops handing back write credits.
+				readStatus: async () => ({ ready: null, text: 'unknown' }),
+				print(builds, { density, labelType, onProgress, signal }) {
+					const media = TSPL_MEDIA[labelType] ?? 'gap';
+					return tsPrint(
+						conn,
+						builds.map((build) => async () => {
+							const cv = await build();
+							// TSPL is told the label size outright, so it comes from the
+							// canvas, which is the template's size in dots
+							return buildLabel(tsRows(imageData(cv)), {
+								widthMm: cv.width / model.dotsPerMm,
+								heightMm: cv.height / model.dotsPerMm,
+								media,
+								density
+							});
+						}),
+						{ onProgress, signal }
+					);
+				}
+			};
+		}
+	};
+}
 
-export const DRIVERS: Record<PrinterId, PrinterDriver> = { y50p, b1, y43 };
+const y43 = tsplDriver(MODELS.y43, { namePrefix: 'Y43BT', credits: true });
+
+// Advertises as `Shipping Printer-XXXX`. It grants ten credits on connecting
+// and never returns another, so metering by credit would stall on the
+// eleventh write; it takes a whole 4 × 6 raster back to back without loss.
+// The cost is the only fault signal: a jammed printer no longer fails the job.
+const ctp800 = tsplDriver(MODELS.ctp800, { namePrefix: 'Shipping Printer', credits: false });
+
+export const DRIVERS: Record<PrinterId, PrinterDriver> = { y50p, b1, y43, ctp800 };

@@ -86,10 +86,16 @@
 						printer, verified on 4 × 6 and 2 × 1 in stock. Pick the <code>_LE</code> entry in the Bluetooth
 						chooser. It reports no status, so the dot stays grey.
 					</li>
+					<li>
+						<strong class="font-medium text-foreground">Core Innovations CTP800BD</strong>: a 4 in
+						shipping-label printer, verified on 4 × 6 in stock. It reports no status, and a jam does
+						not stop the run. On Linux, BlueZ has to be set to reach it over BLE; the README has the
+						two steps.
+					</li>
 				</ul>
 				<p class="text-xs text-muted-foreground">
-					Pick the target printer in the label panel: it sets the printable width, and no two models
-					agree on it.
+					Pick the target printer in the label panel: it sets the printable width, which differs
+					between models.
 				</p>
 				<p class="text-xs text-muted-foreground">
 					The NIIMBOT protocol was reverse-engineered by

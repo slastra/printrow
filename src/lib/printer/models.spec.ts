@@ -79,6 +79,12 @@ describe('fitsPrinter', () => {
 		expect(fitsPrinter(dots(103, 152), 'top', MODELS.y43).fits).toBe(false);
 	});
 
+	test('4 × 6 in stock fits the CTP800BD, and a millimetre past 4 in does not', () => {
+		const sixByFour = MEDIA_PRESETS.find((p) => p.label === '4 × 6 in')!;
+		expect(fitsPrinter(dots(sixByFour.wMm, sixByFour.hMm), 'top', MODELS.ctp800).fits).toBe(true);
+		expect(fitsPrinter(dots(103, 152), 'top', MODELS.ctp800).fits).toBe(false);
+	});
+
 	test('inch stock wider than 2 in is refused by the 50 mm printers, not squeezed', () => {
 		for (const label of ['4 × 6 in', '2 × 1 in']) {
 			const p = MEDIA_PRESETS.find((x) => x.label === label)!;
@@ -116,6 +122,12 @@ describe('template defaults', () => {
 	test('a Y43BT template round-trips through the schema at 4 × 6 in', () => {
 		const t = TemplateSchema.parse({ id: 'x', printer: 'y43', width: 816, height: 1216 });
 		expect(t.printer).toBe('y43');
+		expect(fitsPrinter(t, t.printDirection, MODELS[t.printer]).fits).toBe(true);
+	});
+
+	test('a CTP800BD template round-trips through the schema at 4 × 6 in', () => {
+		const t = TemplateSchema.parse({ id: 'x', printer: 'ctp800', width: 816, height: 1216 });
+		expect(t.printer).toBe('ctp800');
 		expect(fitsPrinter(t, t.printDirection, MODELS[t.printer]).fits).toBe(true);
 	});
 

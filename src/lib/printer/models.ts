@@ -2,7 +2,7 @@ import { LabelType, type PrintDirection } from '@slastra/nblib';
 
 export type { PrintDirection };
 
-export type PrinterId = 'y50p' | 'b1' | 'y43';
+export type PrinterId = 'y50p' | 'b1' | 'y43' | 'ctp800';
 
 export interface LabelTypeOption {
 	value: number;
@@ -23,7 +23,7 @@ export interface LabelTypeOption {
  * The head width is the field that matters most: it is a HARD cap on whichever
  * of the label's dimensions crosses the head, and the supported printers
  * disagree about it: the Y50P and B1 by 2 mm, exactly enough to make a 50 mm
- * template unprintable on one of them, and the Y43BT by twice the width.
+ * template unprintable on one of them, and the 4 in printers by twice the width.
  */
 export interface PrinterModel {
 	readonly id: PrinterId;
@@ -114,10 +114,33 @@ export const MODELS: Record<PrinterId, PrinterModel> = {
 			{ value: 2, label: 'Continuous' }
 		],
 		defaultLabelType: 0
+	},
+	ctp800: {
+		id: 'ctp800',
+		name: 'Core Innovations CTP800BD',
+		blurb:
+			'4 in wide, 203 dpi. A 4 × 6 shipping printer; on Linux, BlueZ must be set to reach it over LE.',
+		dotsPerMm: 8,
+		// Sold as 4.01 in across. A 102 mm ruler burned past its 100 mm tick on
+		// 4 × 6 stock, so it takes the same 816-dot design as the Y43BT.
+		printheadDots: 816,
+		stockDots: 816,
+		maxHeightMm: 200,
+		// The same TSPL as the Y43BT, so the same controls. Only gap stock at
+		// density 8 has been run on real hardware.
+		features: { direction: false, density: true, labelType: true },
+		densityRange: [0, 15],
+		defaultDensity: 8,
+		labelTypes: [
+			{ value: 0, label: 'Gap' },
+			{ value: 1, label: 'Black mark' },
+			{ value: 2, label: 'Continuous' }
+		],
+		defaultLabelType: 0
 	}
 };
 
-export const MODEL_LIST: PrinterModel[] = [MODELS.y50p, MODELS.b1, MODELS.y43];
+export const MODEL_LIST: PrinterModel[] = [MODELS.y50p, MODELS.b1, MODELS.y43, MODELS.ctp800];
 
 /** The widest stock of any supported model, which is what bounds the schema. */
 export const MAX_STOCK_DOTS = Math.max(...MODEL_LIST.map((m) => m.stockDots));

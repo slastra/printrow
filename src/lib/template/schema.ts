@@ -100,7 +100,7 @@ export const MEDIA_PRESETS: MediaPreset[] = [
 	{ label: '40 × 30 mm', wMm: 40, hMm: 30 },
 	{ label: '40 × 60 mm', wMm: 40, hMm: 60 },
 	{ label: '30 × 20 mm', wMm: 30, hMm: 20 },
-	// Inch stock, for the 4 in Y43BT. Sizes here are whole millimetres, so each
+	// Inch stock, for the 4 in Y43BT and CTP800BD. Sizes here are whole millimetres, so each
 	// is its nearest: 4 in is 101.6 mm and rounds to 102. The gap sensor finds
 	// the real label edge, so the fraction never accumulates down a roll.
 	{ label: '4 × 6 in', wMm: 102, hMm: 152 },
@@ -109,7 +109,7 @@ export const MEDIA_PRESETS: MediaPreset[] = [
 	{ label: '2 × 1 in', wMm: 51, hMm: 25 }
 ];
 
-export const PRINTER_IDS = ['y50p', 'b1', 'y43'] as const satisfies readonly PrinterId[];
+export const PRINTER_IDS = ['y50p', 'b1', 'y43', 'ctp800'] as const satisfies readonly PrinterId[];
 export const PRINT_DIRECTIONS = ['top', 'left'] as const;
 
 /**
