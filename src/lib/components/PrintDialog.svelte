@@ -4,7 +4,7 @@
 	import { data } from '#lib/template/data.svelte.js';
 	import { printer } from '#lib/printer/ble.svelte.js';
 	import { buildPrintCanvas } from '#lib/template/raster.js';
-	import { MODELS } from '#lib/printer/models.js';
+	import { MODELS, MODEL_LIST, stockWidthMm, type PrinterId } from '#lib/printer/models.js';
 	import type { RfidInfo } from '@slastra/nblib';
 	import { parseRowSpec, describeRows } from '#lib/template/rows.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -142,6 +142,23 @@
 	const printSubset = () => run(selection.indices.map((i) => build(data.rows[i])));
 </script>
 
+{#snippet fitWarning()}
+	<div class="space-y-2">
+		<p class="flex items-start gap-1.5 text-xs text-destructive">
+			<TriangleAlertIcon class="mt-px size-3.5 shrink-0" />
+			<span>This label is {fit.reason}, so it cannot be printed as it is.</span>
+		</p>
+		<Button
+			variant="outline"
+			size="sm"
+			class="w-full text-xs"
+			onclick={() => editor.fitToPrinter()}
+		>
+			Resize to {stockWidthMm(model)} mm
+		</Button>
+	</div>
+{/snippet}
+
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-sm">
 		<Dialog.Header>
@@ -150,24 +167,44 @@
 				{#if printer.connected}
 					Connected over Bluetooth.
 				{:else}
-					Connect to a {model.name} over Bluetooth.
+					Pick your printer, then connect over Bluetooth.
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
 
 		{#if !printer.connected}
 			<div class="space-y-3">
+				<!-- The printer belongs to the label: it sets the head width the design
+				     is checked against. It is picked here because this is where it
+				     matters, right before connecting to the one on the desk. -->
+				<div class="space-y-1.5">
+					<Label for="print-printer">Printer</Label>
+					<Select.Root
+						type="single"
+						value={editor.template.printer}
+						onValueChange={(v) => editor.setPrinter(v as PrinterId)}
+					>
+						<Select.Trigger id="print-printer" class="w-full">
+							<PrinterIcon class="size-4 text-muted-foreground" />
+							<!-- the trigger never wraps, so a long model name has to be allowed
+							     to shrink, or it pushes the chevron out of the box -->
+							<span class="min-w-0 flex-1 truncate text-left">{model.name}</span>
+						</Select.Trigger>
+						<Select.Content>
+							{#each MODEL_LIST as m (m.id)}
+								<Select.Item value={m.id} label={m.name} />
+							{/each}
+						</Select.Content>
+					</Select.Root>
+					<p class="text-xs text-muted-foreground">{model.blurb}</p>
+				</div>
+				{#if !fit.fits}
+					{@render fitWarning()}
+				{/if}
 				<Button class="w-full" disabled={connecting} onclick={connect}>
 					<BluetoothIcon />
 					{connecting ? 'Connecting…' : 'Connect printer'}
 				</Button>
-				{#if !printer.supported}
-					<p class="text-xs text-muted-foreground">
-						Web Bluetooth is unavailable here. On Linux enable
-						<code class="text-[11px]">chrome://flags/#enable-web-bluetooth</code>, relaunch Chrome,
-						and serve over localhost or https.
-					</p>
-				{/if}
 			</div>
 		{:else}
 			<div class="space-y-4">
@@ -215,10 +252,7 @@
 				{/if}
 
 				{#if !fit.fits}
-					<p class="flex items-start gap-1.5 text-xs text-destructive">
-						<TriangleAlertIcon class="mt-px size-3.5 shrink-0" />
-						<span>This label is {fit.reason}. Resize it in the label panel.</span>
-					</p>
+					{@render fitWarning()}
 				{/if}
 
 				{#if mismatched}
@@ -226,9 +260,17 @@
 						<TriangleAlertIcon class="mt-px size-3.5 shrink-0" />
 						<span>
 							Connected to a {MODELS[printer.connectedTo ?? 'y50p'].name}, but this label is
-							designed for a {model.name}. Disconnect, or switch the label's printer.
+							designed for a {model.name}.
 						</span>
 					</p>
+					<Button
+						variant="outline"
+						size="sm"
+						class="w-full text-xs"
+						onclick={() => printer.connectedTo && editor.setPrinter(printer.connectedTo)}
+					>
+						Use the {MODELS[printer.connectedTo ?? 'y50p'].name} for this label
+					</Button>
 				{/if}
 
 				{#if model.features.density || model.features.labelType}

@@ -27,12 +27,7 @@
 	} from '#lib/template/schema.js';
 	import { THRESHOLD } from '#lib/template/nodes.js';
 	import { rafThrottle, cn } from '#lib/utils.js';
-	import {
-		MODEL_LIST,
-		stockWidthMm,
-		type PrintDirection,
-		type PrinterId
-	} from '#lib/printer/models.js';
+	import { stockWidthMm, type PrintDirection } from '#lib/printer/models.js';
 	import IconPicker from './IconPicker.svelte';
 	import MediaSelect from './MediaSelect.svelte';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
@@ -54,7 +49,6 @@
 	import AlignCenterHorizontalIcon from '@lucide/svelte/icons/align-center-horizontal';
 	import AlignEndHorizontalIcon from '@lucide/svelte/icons/align-end-horizontal';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
-	import PrinterIcon from '@lucide/svelte/icons/printer';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 
@@ -126,28 +120,6 @@
 {#if editor.labelSelected}
 	<div class="space-y-4">
 		<div class="space-y-1.5">
-			<Label>Printer</Label>
-			<Select.Root
-				type="single"
-				value={editor.template.printer}
-				onValueChange={(v) => editor.setPrinter(v as PrinterId)}
-			>
-				<Select.Trigger class="w-full">
-					<PrinterIcon class="size-4 text-muted-foreground" />
-					<!-- the trigger never wraps, so a long model name has to be allowed to
-					     shrink, or it pushes the chevron out of the box -->
-					<span class="min-w-0 flex-1 truncate text-left">{editor.model.name}</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each MODEL_LIST as m (m.id)}
-						<Select.Item value={m.id} label={m.name} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<p class="text-xs text-muted-foreground">{editor.model.blurb}</p>
-		</div>
-
-		<div class="space-y-1.5">
 			<Label>Size</Label>
 			<MediaSelect />
 		</div>
@@ -173,23 +145,6 @@
 						? 'height'
 						: 'width'}. Get it wrong and the label prints a quarter turn off.
 				</p>
-			</div>
-		{/if}
-
-		{#if !editor.fit.fits}
-			<div class="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-2.5">
-				<p class="flex items-start gap-1.5 text-xs text-destructive">
-					<TriangleAlertIcon class="mt-px size-3.5 shrink-0" />
-					<span>This label is {editor.fit.reason}, so it cannot be printed as it is.</span>
-				</p>
-				<Button
-					variant="outline"
-					size="sm"
-					class="w-full text-xs"
-					onclick={() => editor.fitToPrinter()}
-				>
-					Resize to {stockWidthMm(editor.model)} mm
-				</Button>
 			</div>
 		{/if}
 

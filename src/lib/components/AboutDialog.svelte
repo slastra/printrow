@@ -100,7 +100,7 @@
 					</li>
 				</ul>
 				<p class="text-xs text-muted-foreground">
-					Pick the target printer in the label panel: it sets the printable width, which differs
+					Pick the target printer in the Print dialog: it sets the printable width, which differs
 					between models.
 				</p>
 				<p class="text-xs text-muted-foreground">

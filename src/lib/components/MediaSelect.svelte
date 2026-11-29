@@ -4,41 +4,22 @@
 		DOTS_PER_MM,
 		MEDIA_PRESETS,
 		MEDIA_MIN_MM,
-		MEDIA_MAX_H_MM
+		MEDIA_MAX_H_MM,
+		MEDIA_MAX_W_MM
 	} from '#lib/template/schema.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { fitsPrinter, stockWidthMm } from '#lib/printer/models.js';
-	import { MEDIA_MAX_W_MM } from '#lib/template/schema.js';
 	import { clamp } from '#lib/utils.js';
 	import RulerIcon from '@lucide/svelte/icons/ruler';
 
-	const model = $derived(editor.model);
-	const stockMm = $derived(stockWidthMm(model));
-	// `left` feeds the label's left edge first, so it is the HEIGHT that has to
-	// cross the head. Everything below keys off this rather than assuming width.
-	const acrossIsHeight = $derived(editor.template.printDirection === 'left');
-	const maxWmm = $derived(acrossIsHeight ? MEDIA_MAX_H_MM : stockMm);
-	const maxHmm = $derived(acrossIsHeight ? stockMm : MEDIA_MAX_H_MM);
-
-	/**
-	 * Presets are listed whole, with the ones this printer cannot take marked
-	 * rather than hidden: a 50 mm size vanishing from the list would read as a
-	 * bug, where "too wide for the B1" reads as the hardware fact it is.
-	 */
-	const presets = $derived(
-		MEDIA_PRESETS.map((p) => ({
-			...p,
-			fits: fitsPrinter(
-				{ width: p.wMm * DOTS_PER_MM, height: p.hMm * DOTS_PER_MM },
-				editor.template.printDirection,
-				model
-			).fits
-		}))
-	);
+	// The design is not tied to a printer here: any size the schema allows can
+	// be set, and whether it fits the printer is checked in the Print dialog,
+	// where the printer is picked.
+	const maxWmm = MEDIA_MAX_W_MM;
+	const maxHmm = MEDIA_MAX_H_MM;
 
 	const current = $derived(
 		`${editor.template.width / DOTS_PER_MM}×${editor.template.height / DOTS_PER_MM}`
@@ -53,7 +34,6 @@
 	// Round stock has one dimension, not two: offering width and height would
 	// let the dialog produce an ellipse, which no die cuts.
 	const round = $derived(editor.isRound);
-	const maxDiameter = $derived(Math.min(MEDIA_MAX_W_MM, stockMm));
 
 	let customOpen = $state(false);
 	let wMm = $state(50);
@@ -76,9 +56,6 @@
 			customOpen = false;
 			return;
 		}
-		// setMedia clamps to the SCHEMA's bounds, which span every model; the
-		// selected printer's own, narrower head is enforced here so the dialog
-		// cannot accept a size it just said was illegal
 		editor.setMedia(
 			clamp(Number(wMm) || 0, MEDIA_MIN_MM, maxWmm),
 			clamp(Number(hMm) || 0, MEDIA_MIN_MM, maxHmm)
@@ -93,17 +70,8 @@
 		{currentLabel}
 	</Select.Trigger>
 	<Select.Content>
-		{#each presets as p (p.label)}
-			<Select.Item value={`${p.wMm}×${p.hMm}`} disabled={!p.fits}>
-				<span class="flex w-full items-center justify-between gap-3">
-					<span>{p.label}</span>
-					{#if !p.fits}
-						<span class="text-xs text-muted-foreground">
-							too {acrossIsHeight ? 'tall' : 'wide'} for {model.name}
-						</span>
-					{/if}
-				</span>
-			</Select.Item>
+		{#each MEDIA_PRESETS as p (p.label)}
+			<Select.Item value={`${p.wMm}×${p.hMm}`} label={p.label} />
 		{/each}
 		<Select.Item value="custom">Custom…</Select.Item>
 	</Select.Content>
@@ -133,9 +101,8 @@
 				</div>
 			</div>
 			<p class="text-xs text-muted-foreground">
-				The {model.name} takes {stockMm} mm stock, so that is the limit on
-				{editor.template.printDirection === 'left' ? 'height' : 'width'} — whichever dimension feeds across
-				the head. The other is free: the printer takes rows until the raster ends.
+				Up to {maxWmm} mm wide and {maxHmm} mm long. Whether it fits your printer is checked when you
+				print.
 			</p>
 			<Dialog.Footer>
 				<Button type="button" variant="outline" onclick={() => (customOpen = false)}>Cancel</Button>

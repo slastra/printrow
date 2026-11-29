@@ -464,17 +464,17 @@ export class EditorState {
 	/**
 	 * Make the stock a true circle of `mm` across.
 	 *
-	 * Capped at the stock as well as at the schema's bounds, because round
-	 * stock is sold by the carrier: a 50 mm round label is a circle cut inside
-	 * a 50 mm square. On a head narrower than the stock the driver trims the
-	 * overhang, which on a circle only ever touches the bleed.
+	 * Capped only at the schema's bounds, like any other size: whether it fits
+	 * a printer is the Print dialog's question. Round stock is sold by the
+	 * carrier, so a 50 mm round label is a circle cut inside a 50 mm square;
+	 * on a head narrower than the stock the driver trims the overhang, which
+	 * on a circle only ever touches the bleed.
 	 *
 	 * One commit, so undo restores both dimensions and the rounding together
 	 * rather than leaving a half-round label behind.
 	 */
 	setDiameter(mm: number) {
-		const max = Math.min(MEDIA_MAX_W_MM, stockWidthMm(this.model));
-		const d = clamp(Math.round(mm), MEDIA_MIN_MM, max) * DOTS_PER_MM;
+		const d = clamp(Math.round(mm), MEDIA_MIN_MM, MEDIA_MAX_W_MM) * DOTS_PER_MM;
 		this.commit(() => {
 			this.template.width = d;
 			this.template.height = d;
