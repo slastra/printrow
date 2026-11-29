@@ -33,23 +33,10 @@ import {
 	type PrinterModel
 } from '#lib/printer/models.js';
 import { loadImage } from './nodes';
-import {
-	deleteTemplate,
-	fileNameFor,
-	fromJson,
-	getTemplate,
-	hasLibrary,
-	listTemplates,
-	migrateLegacyAutosave,
-	putTemplate,
-	readCurrentId,
-	toJson,
-	writeCurrentId,
-	type LibraryEntry
-} from './library';
+import { fileNameFor, fromJson, toJson, type LibraryEntry } from './library';
+import { TemplateStore } from './store.svelte';
 import { clamp } from '#lib/utils.js';
 
-const STORAGE_KEY = 'printrow:template:v1';
 const HISTORY_LIMIT = 100;
 const COALESCE_MS = 500;
 const INTERN_PREFIX = '@interned:';
@@ -60,8 +47,9 @@ const INTERN_PREFIX = '@interned:';
  * gesture results back through updateGeometry. Array order is draw order —
  * z-index operations are array reorders.
  *
- * Every mutation goes through commit(), which owns the history/autosave
- * bookkeeping — mutators never call pushHistory/scheduleSave by hand.
+ * Every mutation goes through commit(), which owns the history and autosave
+ * bookkeeping: mutators never push history or schedule a save by hand.
+ * Storage itself lives in TemplateStore.
  */
 
 /**
@@ -92,23 +80,27 @@ export class EditorState {
 	editRequest = $state<{ id: string } | null>(null);
 	/** The label itself is selectable, like a bottom layer. */
 	labelSelected = $state(false);
-	/**
-	 * Every saved template, newest first. Kept in state so the menu re-renders
-	 * on a save or a delete without anyone having to remember to refresh it.
-	 */
-	library = $state<LibraryEntry[]>([]);
+	/** The library and the autosave. Reads the template being edited when it saves. */
+	readonly store = new TemplateStore(() => this.template);
 
-	/**
-	 * True while the last save to the library failed. The page shows it, so a
-	 * browser that cannot store anything does not quietly lose the work.
-	 */
-	saveFailed = $state(false);
+	/** Every saved template, newest first. */
+	get library(): LibraryEntry[] {
+		return this.store.library;
+	}
 
-	private saveTimer: ReturnType<typeof setTimeout> | undefined;
+	/** True while the last save failed. */
+	get saveFailed(): boolean {
+		return this.store.saveFailed;
+	}
+
+	/** Write any pending save now, before the page is hidden or closed. */
+	flushSave() {
+		this.store.flush();
+	}
+
 	private past = $state<string[]>([]);
 	private future = $state<string[]>([]);
 	private lastPush = 0;
-	private lastSavedJson: string | null = null;
 	// Image dataUrls are interned out of history snapshots — they're immutable
 	// per element, and 100 snapshots × embedded base64 photos would otherwise
 	// retain hundreds of MB.
@@ -153,46 +145,10 @@ export class EditorState {
 		return this.template.elements.find((e) => e.id === id);
 	}
 
-	/**
-	 * Open whatever was being edited last.
-	 *
-	 * Three sources in priority order: the library entry the pointer names, the
-	 * pre-library autosave (migrated in on first run of this build), and
-	 * finally a blank template. Every failure path falls through to the next
-	 * rather than throwing — an unreadable save must not wedge the editor.
-	 */
+	/** Open whatever was being edited last, or keep the blank label when there is nothing. */
 	async load() {
-		if (!hasLibrary()) return this.loadLegacyOnly();
-		try {
-			const migrated = await migrateLegacyAutosave();
-			const id = readCurrentId();
-			const saved = id ? await getTemplate(id) : null;
-			const open = saved ?? migrated ?? (await this.firstInLibrary());
-			if (open) this.adopt(open);
-			await this.refreshLibrary();
-		} catch {
-			// storage unavailable (private mode, disabled, blocked upgrade) — the
-			// editor still works, it just cannot remember anything
-			this.loadLegacyOnly();
-		}
-	}
-
-	/** The most recently touched template, for a pointer that names nothing. */
-	private async firstInLibrary(): Promise<Template | null> {
-		const [newest] = await listTemplates();
-		return newest ? await getTemplate(newest.id) : null;
-	}
-
-	/** The old single-slot autosave, for a browser with no IndexedDB at all. */
-	private loadLegacyOnly() {
-		try {
-			const raw = localStorage.getItem(STORAGE_KEY);
-			if (!raw) return;
-			const parsed = TemplateSchema.safeParse(JSON.parse(raw));
-			if (parsed.success) this.template = parsed.data;
-		} catch {
-			// unreadable autosave — start fresh rather than wedge the editor
-		}
+		const t = await this.store.loadInitial();
+		if (t) this.adopt(t);
 	}
 
 	/**
@@ -202,25 +158,14 @@ export class EditorState {
 	 */
 	private adopt(t: Template) {
 		// whatever was typed into the outgoing template in the last moments
-		// before the switch is still on the save timer; write it first, or the
-		// new template's json would make it look already saved
-		this.flushSave();
+		// before the switch is still on the save timer; write it first
+		this.store.flush();
 		this.template = withUsableDirection(t);
 		this.selectedIds = [];
 		this.labelSelected = false;
 		this.past = [];
 		this.future = [];
-		this.lastSavedJson = JSON.stringify(t);
-		writeCurrentId(t.id);
-	}
-
-	async refreshLibrary() {
-		if (!hasLibrary()) return;
-		try {
-			this.library = await listTemplates();
-		} catch {
-			this.library = [];
-		}
+		this.store.adopted(t);
 	}
 
 	// --- the library ---------------------------------------------------------
@@ -231,7 +176,7 @@ export class EditorState {
 	 */
 	async open(id: string): Promise<boolean> {
 		if (id === this.template.id) return true;
-		const t = await getTemplate(id);
+		const t = await this.store.open(id);
 		if (!t) return false;
 		this.adopt(t);
 		return true;
@@ -239,9 +184,8 @@ export class EditorState {
 
 	/** Start an empty label, saved and opened straight away. */
 	async createNew() {
-		const t = blankTemplate();
-		this.adopt(t);
-		await this.persist();
+		this.adopt(blankTemplate());
+		await this.store.saveNow();
 	}
 
 	/**
@@ -251,7 +195,7 @@ export class EditorState {
 	async saveAs(name: string) {
 		const t = { ...structuredClone($state.snapshot(this.template)), id: crypto.randomUUID(), name };
 		this.adopt(t);
-		await this.persist();
+		await this.store.saveNow();
 	}
 
 	rename(name: string) {
@@ -266,15 +210,9 @@ export class EditorState {
 	 * editor is never left showing a template that no longer exists.
 	 */
 	async deleteSaved(id: string) {
-		// a save still pending for this template would write it straight back
-		if (id === this.template.id) {
-			clearTimeout(this.saveTimer);
-			this.saveTimer = undefined;
-		}
-		await deleteTemplate(id);
-		await this.refreshLibrary();
+		await this.store.remove(id);
 		if (id !== this.template.id) return;
-		const next = await this.firstInLibrary();
+		const next = await this.store.newest();
 		if (next) this.adopt(next);
 		else await this.createNew();
 	}
@@ -289,25 +227,16 @@ export class EditorState {
 	/** Add a template from a file's text and open it. Throws on a bad file. */
 	async importFile(text: string) {
 		this.adopt(fromJson(text));
-		await this.persist();
-	}
-
-	/** Write the current template out now, rather than on the save timer. */
-	private async persist() {
-		if (!hasLibrary()) return;
-		const json = JSON.stringify(this.template);
-		await putTemplate(structuredClone($state.snapshot(this.template)));
-		this.lastSavedJson = json;
-		await this.refreshLibrary();
+		await this.store.saveNow();
 	}
 
 	// --- history -------------------------------------------------------------
 
-	/** pushHistory → mutate → scheduleSave, the only mutation path. */
+	/** Push history, mutate, schedule a save: the only mutation path. */
 	private commit(mutate: () => void) {
 		this.pushHistory();
 		mutate();
-		this.scheduleSave();
+		this.store.schedule();
 	}
 
 	/**
@@ -352,7 +281,7 @@ export class EditorState {
 			parsed.data.elements.some((e) => e.id === id)
 		);
 		this.lastPush = 0; // an undo boundary must never coalesce with what follows
-		this.scheduleSave();
+		this.store.schedule();
 	}
 
 	undo() {
@@ -818,58 +747,6 @@ export class EditorState {
 					[arr[i], arr[i - 1]] = [arr[i - 1], arr[i]];
 			return arr;
 		}, ids);
-	}
-
-	// --- persistence ---------------------------------------------------------
-
-	private scheduleSave() {
-		clearTimeout(this.saveTimer);
-		this.saveTimer = setTimeout(() => this.writeNow(), 400);
-	}
-
-	/**
-	 * Write a pending save now instead of when its timer fires. Called before
-	 * switching templates and when the page is being hidden or closed.
-	 */
-	flushSave() {
-		if (this.saveTimer === undefined) return;
-		clearTimeout(this.saveTimer);
-		this.writeNow();
-	}
-
-	private writeNow() {
-		this.saveTimer = undefined;
-		const json = JSON.stringify(this.template);
-		if (json === this.lastSavedJson) return;
-		this.lastSavedJson = json;
-		if (!hasLibrary()) {
-			try {
-				localStorage.setItem(STORAGE_KEY, json);
-				this.saveFailed = false;
-			} catch {
-				// out of quota with no IndexedDB to fall back on
-				this.lastSavedJson = null;
-				this.saveFailed = true;
-			}
-			return;
-		}
-		writeCurrentId(this.template.id);
-		// The snapshot is taken here rather than inside putTemplate: structured
-		// cloning a $state proxy throws, and the await means the template could
-		// be mutated again before the write reads it.
-		const row = structuredClone($state.snapshot(this.template));
-		void putTemplate(row).then(
-			() => {
-				this.saveFailed = false;
-				return this.refreshLibrary();
-			},
-			() => {
-				// a failed write must not look like a successful one, or the next
-				// change would be skipped as "already saved"
-				this.lastSavedJson = null;
-				this.saveFailed = true;
-			}
-		);
 	}
 }
 
