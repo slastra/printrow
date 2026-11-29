@@ -73,18 +73,19 @@
 				<h3 class="text-sm font-medium">Supported printers</h3>
 				<ul class="space-y-1.5 text-xs text-muted-foreground">
 					<li>
-						<strong class="font-medium text-foreground">KNAON Y50P</strong> — verified at 50 × 30 mm.
-						The same hardware is white-labelled under other names, so the badge on the case is not the
-						giveaway. If the vendor app pairs over Bluetooth and it takes 50 mm stock, it is worth a try.
+						<strong class="font-medium text-foreground">KNAON Y50P</strong>: verified at 50 × 30 mm.
+						The same hardware is white-labeled under other names, so the badge on the case is not
+						the giveaway. If the vendor app pairs over Bluetooth and it takes 50 mm stock, it is
+						worth a try.
 					</li>
 					<li>
-						<strong class="font-medium text-foreground">NIIMBOT B1</strong> — prints 48 mm across the
+						<strong class="font-medium text-foreground">NIIMBOT B1</strong>: prints 48 mm across the
 						head, not the 50 mm its stock is, so design to 48 mm or feed the label left edge first.
 					</li>
 					<li>
 						<strong class="font-medium text-foreground">Labeer Y43BT</strong>: a 4 in shipping-label
 						printer, verified on 4 × 6 and 2 × 1 in stock. Pick the <code>_LE</code> entry in the Bluetooth
-						chooser. It reports no status, so the dot stays grey.
+						chooser. It reports no status, so the dot stays gray.
 					</li>
 					<li>
 						<strong class="font-medium text-foreground">Core Innovations CTP800BD</strong>: a 4 in

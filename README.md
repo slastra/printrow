@@ -18,7 +18,7 @@ No drivers, no installs, no print server: design a label in the browser, bind `{
 - **Canvas editor**: multi-select, marquee, align and distribute, groups, layer reordering by drag, free rotation, undo/redo, and middle-drag panning.
 - **Elements**: text (9 bundled fonts), barcodes and QR (7 symbologies via bwip-js), images, boxes, and any of lucide's ~1,750 icons through a searchable picker.
 - **CSV binding**: `{{column}}` resolves straight to a CSV column; no mapping step. Per-column formatting for text, numbers, currency (8 codes), and dates (7 patterns), stored on the template so it survives re-importing next week's file.
-- **Batch printing**: print one row or all of them, with a progress bar, cancel, and a printer status check between labels so a jam or open cover stops the run instead of spooling into the void.
+- **Batch printing**: print one row or all of them, with a progress bar, cancel, and, on printers that report status, a check between labels so a jam or open cover stops the run instead of spooling into the void.
 
 ## Hardware
 
@@ -32,11 +32,11 @@ All five printers below have printed real labels over Web Bluetooth.
 
 Verified at 50 × 30 mm stock, 8 dots/mm. Other media heights are safe, because the protocol never transmits height: the printer simply takes rows until the raster ends. Widths other than 50 mm follow the captured frame format but have not been tested on real stock.
 
-This hardware is white-labelled, so the printer on your desk may carry a different name. The KNAON unit here and the sibling **FlashToy U8** speak the same protocol, and the vendor Android apps that drive them all wrap the same `com.j0data.sdk` library. Branding is not the discriminator and neither is the USB vendor ID: `0x5958` is unregistered and shared with printers that speak TSPL instead. What settles it is the wire format. Frames that start `1a 01`, end `a1`, and checksum as CRC-32 with init `0xCA896ADE` are this protocol, whatever the label on the case says.
+This hardware is white-labeled, so the printer on your desk may carry a different name. The KNAON unit here and the sibling **FlashToy U8** speak the same protocol, and the vendor Android apps that drive them all wrap the same `com.j0data.sdk` library. Branding is not the discriminator and neither is the USB vendor ID: `0x5958` is unregistered and shared with printers that speak TSPL instead. What settles it is the wire format. Frames that start `1a 01`, end `a1`, and checksum as CRC-32 with init `0xCA896ADE` are this protocol, whatever the label on the case says.
 
 ### NIIMBOT B1
 
-203 dpi with a **384-dot (48 mm) head**, narrower than the 50 mm stock it takes, which is the thing that catches people out. Designs up to 50 mm are accepted and the outer millimetre on each side is dropped. Gap, black-mark and transparent stock, density 1–5. Black-mark stock starts the page 4 mm early, so the driver leads it with that much blank feed.
+203 dpi with a **384-dot (48 mm) head**, narrower than the 50 mm stock it takes, which is the thing that catches people out. Designs up to 50 mm are accepted and the outer millimeter on each side is dropped. Gap, black-mark and transparent stock, density 1–5. Black-mark stock starts the page 4 mm early, so the driver leads it with that much blank feed.
 
 **Stock without an RFID tag prints blank.** The job is accepted and the label feeds, but the firmware drops density to near zero when it reads no tag, so the paper comes out unmarked. This is the printer, not a bug here: the print dialog warns when the heartbeat reports paper with no tag, and shows the firmware and hardware revision so you know which image fits if you go looking for a patched one. The no-flash workaround is to close the lid with a genuine tag held against the underside of the case, then take it away.
 
@@ -46,7 +46,7 @@ Confirmed printing with the top-edge feed direction. The `left` direction, and t
 
 A 4 in shipping-label printer at 203 dpi. It speaks plain TSPL, but its BLE module hides it: the `0x18F0` service it advertises accepts writes and ignores them, and the printer is actually on `ff00`, where every write costs a credit the printer hands back. The same unit is sold as Joysea and Forc.
 
-It advertises twice, as `Y43BT-XXXX` and `Y43BT-XXXX_LE`; pick the `_LE` one in Chrome's chooser. It answers no status query, so the status dot stays grey; a printer that stops taking data still fails the job rather than hanging it. Label sizes here are whole millimetres, so 4 in stock is 102 mm and 1 in is 25. Verified on 4 × 6 in and 2 × 1 in gap stock; if small stock jams, look for adhesive left in the paper path.
+It advertises twice, as `Y43BT-XXXX` and `Y43BT-XXXX_LE`; pick the `_LE` one in Chrome's chooser. It answers no status query, so the status dot stays gray; a printer that stops taking data still fails the job rather than hanging it. Label sizes here are whole millimeters, so 4 in stock is 102 mm and 1 in is 25. Verified on 4 × 6 in and 2 × 1 in gap stock; if small stock jams, look for adhesive left in the paper path.
 
 ### Core Innovations CTP800BD
 
@@ -91,15 +91,15 @@ The Y50P and B1 speak proprietary framed binary protocols (through [yplib](https
 - **A zod model is the single source of truth**; Konva is a view of it. The same node builder feeds the editor canvas and the print rasterizer, so they cannot drift.
 - **The preview renders at the printer's real resolution**: 203 dpi, hard 1-bit threshold, Atkinson dithering for photos. The dot grid on screen _is_ the label, stair-steps and all.
 - **Barcodes snap their module grid to whole printer dots** at any element size. Fractional modules are what make scaled barcodes both blurry and marginal under a scanner.
-- **Stock colour and die-cut shape are preview-only.** The head burns black onto whatever stock is loaded; a coloured background reaching the thresholder would print the label solid black.
-- **Transport**: BLE GATT writes in 20-byte chunks with pacing, with bidirectional status (ready / cover open / out of paper) polled between labels.
+- **Stock color and die-cut shape are preview-only.** The head burns black onto whatever stock is loaded; a colored background reaching the thresholder would print the label solid black.
+- **Transport**: BLE GATT writes in 20-byte chunks with pacing, with status (ready / cover open / out of paper) polled between labels on the printers that answer: the Y50P, B1 and PM220S.
 - **One driver seam** covers all five printers, because below it they are shaped nothing alike: YPL streams a framed raster one way, NIIMBOT holds a request/response conversation with a reply expected per command, and the TSPL printers take plain TSPL, metered out by write credits where the printer returns them and checked by a status query where it answers one. The app hands a driver a canvas; everything under that belongs to the protocol library.
 
-Both wire formats are unforgiving in the same specific way, worth knowing if you fork this: a raster row that isn't the width the printer was told to expect shifts everything after it and can hang the firmware. Both libraries refuse to encode one rather than transmit it.
+The wire formats are unforgiving in the same specific way, worth knowing if you fork this: a raster row that isn't the width the printer was told to expect shifts everything after it and can hang the firmware. All three libraries refuse to encode one rather than transmit it.
 
-**The two heads are not the same width.** The Y50P prints 50 mm (400 dots); the B1 prints **48 mm (384 dots)**, despite taking stock sold as 50 mm. A 50 mm design is accepted on the B1 anyway: the driver trims 1 mm off each edge at print time, since that strip is bleed on every roll sold for it, and cropping keeps text and barcodes at their drawn size where scaling would not. Keep anything that matters a millimetre in from the long edges.
+**The heads are not the same width.** The Y50P prints 50 mm (400 dots); the B1 and PM220S print **48 mm (384 dots)**, despite taking stock sold as 50 mm; the Y43BT and CTP800BD print 4 in (816 dots). A 50 mm design is accepted on the B1 and PM220S anyway: the driver trims 1 mm off each edge at print time, since that strip is bleed on every roll sold for it, and cropping keeps text and barcodes at their drawn size where scaling would not. Keep anything that matters a millimeter in from the long edges.
 
-**Print direction is a property of the label**, not of the printer. It says which edge feeds first, which decides which of the design's two dimensions has to fit across the head; `left` rotates the raster a quarter turn. Pick the wrong one and the label prints sideways: invisible on square stock, obvious on anything else. Only the B1 exposes it; YPL always feeds top-first.
+**Print direction is a property of the label**, not of the printer. It says which edge feeds first, which decides which of the design's two dimensions has to fit across the head; `left` rotates the raster a quarter turn. Pick the wrong one and the label prints sideways: invisible on square stock, obvious on anything else. Only the B1 exposes it; YPL always feeds top-first, and TSPL's `DIRECTION` is a half turn rather than a quarter, so it stays off on those printers too.
 
 ## Development
 

@@ -33,7 +33,7 @@
 	     trigger components fighting over one element leaves the menu unable to
 	     open. `title` carries the hint instead. -->
 	<DropdownMenu.Trigger
-		title="{label} — insert bound to a column"
+		title="{label}: insert bound to a column"
 		class={cn(
 			buttonVariants({ variant: 'ghost', size: 'icon' }),
 			// wider than a plain tool, and the chevron says why: this one offers

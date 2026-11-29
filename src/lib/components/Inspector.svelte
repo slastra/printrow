@@ -27,7 +27,7 @@
 	} from '#lib/template/schema.js';
 	import { THRESHOLD } from '#lib/template/nodes.js';
 	import { rafThrottle, cn } from '#lib/utils.js';
-	import { stockWidthMm, type PrintDirection } from '#lib/printer/models.js';
+	import { printableWidthMm, type PrintDirection } from '#lib/printer/models.js';
 	import IconPicker from './IconPicker.svelte';
 	import MediaSelect from './MediaSelect.svelte';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
@@ -139,9 +139,9 @@
 					<ToggleGroup.Item value="left" class="flex-1 text-xs">Left edge</ToggleGroup.Item>
 				</ToggleGroup.Root>
 				<p class="text-xs text-muted-foreground">
-					Which edge of the label leaves the printer first, so it decides which side has to fit
-					across the {stockWidthMm(editor.model)} mm head — currently the {editor.template
-						.printDirection === 'left'
+					Which edge of the label leaves the {editor.model.name} first, so it decides which side has to
+					fit across its {printableWidthMm(editor.model)} mm head. Currently that is the {editor
+						.template.printDirection === 'left'
 						? 'height'
 						: 'width'}. Get it wrong and the label prints a quarter turn off.
 				</p>
@@ -149,7 +149,7 @@
 		{/if}
 
 		<div class="space-y-1.5">
-			<Label>Stock colour</Label>
+			<Label>Stock color</Label>
 			<div class="flex flex-wrap gap-1.5">
 				{#each STOCK_COLORS as c (c.value)}
 					<button
@@ -211,17 +211,18 @@
 			</div>
 			{#if editor.isRound}
 				<p class="text-xs text-muted-foreground">
-					Squared to a {editor.diameterMm} mm circle, centred across the head. Round stock is sold by
-					its carrier, so a 50 mm round label is a circle cut inside a 50 mm square — and only {stockWidthMm(
-						editor.model
-					)} mm of that crosses the {editor.model.name}'s head. Set the exact cut diameter under
-					Size if it is smaller.
+					Squared to a {editor.diameterMm} mm circle, centered across the head. Round stock is sold by
+					its carrier, so a 50 mm round label is a circle cut inside a 50 mm square.
+					{#if printableWidthMm(editor.model) < editor.diameterMm}
+						Only {printableWidthMm(editor.model)} mm of it crosses the {editor.model.name}'s head.
+					{/if}
+					Set the exact cut diameter under Size if it is smaller.
 				</p>
 			{/if}
 		</div>
 
 		<p class="text-xs text-muted-foreground">
-			Colour and shape are preview only: they describe the stock in the printer. The head prints the
+			Color and shape are preview only: they describe the stock in the printer. The head prints the
 			same dots either way, so anything in a cut-away corner lands off the label.
 		</p>
 	</div>
@@ -399,7 +400,7 @@
 						typed them. A field bound to a column sizes itself to what is on screen, so turn preview
 						on to size it against real data.
 					{:else if el.sizing === 'shrink'}
-						Only ever comes down from the size above, and lines break only where you typed them — so
+						Only ever comes down from the size above, and lines break only where you typed them, so
 						a long value gets smaller rather than reflowing.
 					{:else}
 						Keeps the size above and wraps to fit the box, cutting off whatever still runs past it.

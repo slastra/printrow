@@ -66,7 +66,7 @@
 			if (!info) toast.info('No tag on this roll');
 		} catch (e) {
 			rfid = undefined;
-			toast.error(e instanceof Error ? e.message : 'tag read failed');
+			toast.error(e instanceof Error ? e.message : 'Tag read failed');
 		} finally {
 			reading = false;
 		}
@@ -85,7 +85,7 @@
 			await printer.connect(editor.template.printer);
 			toast.success(`Connected to ${printer.deviceName}`);
 		} catch (e) {
-			toast.error(e instanceof Error ? e.message : 'connection failed');
+			toast.error(e instanceof Error ? e.message : 'Connection failed');
 		} finally {
 			connecting = false;
 		}
@@ -109,10 +109,10 @@
 			if (done === builds.length) {
 				toast.success(done === 1 ? 'Label printed' : `Printed ${done} labels`);
 			} else {
-				toast.info(`Cancelled after ${done} of ${builds.length}`);
+				toast.info(`Canceled after ${done} of ${builds.length}`);
 			}
 		} catch (e) {
-			toast.error(e instanceof Error ? e.message : 'print failed');
+			toast.error(e instanceof Error ? e.message : 'Print failed');
 		}
 	}
 
@@ -389,7 +389,7 @@
 								onclick={printBatch}
 							>
 								<LayersIcon />
-								Print all {data.rows.length} labels
+								Print {data.rows.length === 1 ? 'the 1 label' : `all ${data.rows.length} labels`}
 							</Button>
 
 							<div class="space-y-1.5 pt-1">

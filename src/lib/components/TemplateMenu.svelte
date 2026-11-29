@@ -73,7 +73,7 @@
 			await editor.importFile(await file.text());
 			toast.success(`Imported ${editor.template.name}`);
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'could not import that file');
+			toast.error(err instanceof Error ? err.message : 'Could not import that file');
 		}
 	}
 </script>
@@ -201,7 +201,7 @@
 		<Dialog.Header>
 			<Dialog.Title>Delete this label?</Dialog.Title>
 			<Dialog.Description>
-				“{confirmDelete?.name}” goes for good — undo does not reach a deleted template. Export it
+				“{confirmDelete?.name}” goes for good. Undo does not reach a deleted template. Export it
 				first if you might want it back.
 			</Dialog.Description>
 		</Dialog.Header>

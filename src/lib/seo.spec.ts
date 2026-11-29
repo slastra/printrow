@@ -13,9 +13,9 @@ describe('search copy stays within what search engines show', () => {
 		expect(DESCRIPTION.length).toBeGreaterThan(70);
 	});
 
-	test('both name the printers, which is what people search for', () => {
-		expect(TITLE).toContain('NIIMBOT B1');
-		expect(TITLE).toContain('Y50P');
+	test('the title says what it is', () => {
+		expect(TITLE).toContain('label designer');
+		expect(TITLE).toContain('thermal printers');
 	});
 });
 
