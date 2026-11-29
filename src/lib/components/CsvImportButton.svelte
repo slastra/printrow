@@ -10,7 +10,9 @@
 		if (!file) return;
 		try {
 			await data.loadFile(file);
-			toast.success(`${data.rows.length} rows from ${file.name}`);
+			toast.success(
+				`${data.rows.length} ${data.rows.length === 1 ? 'row' : 'rows'} from ${file.name}`
+			);
 		} catch (e) {
 			toast.error(e instanceof Error ? e.message : 'Could not parse the CSV');
 		}

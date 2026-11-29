@@ -35,12 +35,24 @@
 	// let the dialog produce an ellipse, which no die cuts.
 	const round = $derived(editor.isRound);
 
+	/**
+	 * What the select shows as picked. Held here and bound, rather than passed
+	 * one way, so it can be put back to nothing after Custom… is picked:
+	 * bits-ui ignores a pick of the item that is already selected, so a
+	 * select left on "custom" could never open the dialog again.
+	 */
+	let picked = $state('');
+	$effect.pre(() => {
+		picked = isPreset ? current : '';
+	});
+
 	let customOpen = $state(false);
 	let wMm = $state(50);
 	let hMm = $state(30);
 
 	function onChange(value: string) {
 		if (value === 'custom') {
+			picked = isPreset ? current : '';
 			wMm = editor.template.width / DOTS_PER_MM;
 			hMm = editor.template.height / DOTS_PER_MM;
 			customOpen = true;
@@ -64,10 +76,7 @@
 	}
 </script>
 
-<!-- A custom size selects nothing, rather than "custom": bits-ui ignores
-     picking the item that is already selected, so Custom… could never be
-     reopened to edit a custom size. -->
-<Select.Root type="single" value={isPreset ? current : ''} onValueChange={onChange}>
+<Select.Root type="single" bind:value={picked} onValueChange={onChange}>
 	<Select.Trigger class="w-full">
 		<RulerIcon class="size-4 text-muted-foreground" />
 		{currentLabel}
