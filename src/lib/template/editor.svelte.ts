@@ -98,6 +98,12 @@ export class EditorState {
 	 */
 	library = $state<LibraryEntry[]>([]);
 
+	/**
+	 * True while the last save to the library failed. The page shows it, so a
+	 * browser that cannot store anything does not quietly lose the work.
+	 */
+	saveFailed = $state(false);
+
 	private saveTimer: ReturnType<typeof setTimeout> | undefined;
 	private past = $state<string[]>([]);
 	private future = $state<string[]>([]);
@@ -195,6 +201,10 @@ export class EditorState {
 	 * over this one.
 	 */
 	private adopt(t: Template) {
+		// whatever was typed into the outgoing template in the last moments
+		// before the switch is still on the save timer; write it first, or the
+		// new template's json would make it look already saved
+		this.flushSave();
 		this.template = withUsableDirection(t);
 		this.selectedIds = [];
 		this.labelSelected = false;
@@ -215,11 +225,16 @@ export class EditorState {
 
 	// --- the library ---------------------------------------------------------
 
-	/** Open a saved template by id. Silently no-ops if it has been deleted. */
-	async open(id: string) {
-		if (id === this.template.id) return;
+	/**
+	 * Open a saved template by id. False when it is gone or no longer reads as
+	 * a template, so the menu can say so instead of doing nothing.
+	 */
+	async open(id: string): Promise<boolean> {
+		if (id === this.template.id) return true;
 		const t = await getTemplate(id);
-		if (t) this.adopt(t);
+		if (!t) return false;
+		this.adopt(t);
+		return true;
 	}
 
 	/** Start an empty label, saved and opened straight away. */
@@ -251,6 +266,11 @@ export class EditorState {
 	 * editor is never left showing a template that no longer exists.
 	 */
 	async deleteSaved(id: string) {
+		// a save still pending for this template would write it straight back
+		if (id === this.template.id) {
+			clearTimeout(this.saveTimer);
+			this.saveTimer = undefined;
+		}
 		await deleteTemplate(id);
 		await this.refreshLibrary();
 		if (id !== this.template.id) return;
@@ -382,6 +402,7 @@ export class EditorState {
 	}
 
 	selectAll() {
+		this.labelSelected = false;
 		this.selectedIds = this.template.elements.map((e) => e.id);
 	}
 
@@ -803,33 +824,52 @@ export class EditorState {
 
 	private scheduleSave() {
 		clearTimeout(this.saveTimer);
-		this.saveTimer = setTimeout(() => {
-			const json = JSON.stringify(this.template);
-			if (json === this.lastSavedJson) return;
-			this.lastSavedJson = json;
-			if (!hasLibrary()) {
-				try {
-					localStorage.setItem(STORAGE_KEY, json);
-				} catch {
-					// out of quota with no IndexedDB to fall back on; nothing useful
-					// to do here, and throwing out of a timer helps no one
-				}
-				return;
+		this.saveTimer = setTimeout(() => this.writeNow(), 400);
+	}
+
+	/**
+	 * Write a pending save now instead of when its timer fires. Called before
+	 * switching templates and when the page is being hidden or closed.
+	 */
+	flushSave() {
+		if (this.saveTimer === undefined) return;
+		clearTimeout(this.saveTimer);
+		this.writeNow();
+	}
+
+	private writeNow() {
+		this.saveTimer = undefined;
+		const json = JSON.stringify(this.template);
+		if (json === this.lastSavedJson) return;
+		this.lastSavedJson = json;
+		if (!hasLibrary()) {
+			try {
+				localStorage.setItem(STORAGE_KEY, json);
+				this.saveFailed = false;
+			} catch {
+				// out of quota with no IndexedDB to fall back on
+				this.lastSavedJson = null;
+				this.saveFailed = true;
 			}
-			writeCurrentId(this.template.id);
-			// The snapshot is taken here rather than inside putTemplate: structured
-			// cloning a $state proxy throws, and the await means the template could
-			// be mutated again before the write reads it.
-			const row = structuredClone($state.snapshot(this.template));
-			void putTemplate(row).then(
-				() => this.refreshLibrary(),
-				() => {
-					// a failed write must not look like a successful one, or the next
-					// change would be skipped as "already saved"
-					this.lastSavedJson = null;
-				}
-			);
-		}, 400);
+			return;
+		}
+		writeCurrentId(this.template.id);
+		// The snapshot is taken here rather than inside putTemplate: structured
+		// cloning a $state proxy throws, and the await means the template could
+		// be mutated again before the write reads it.
+		const row = structuredClone($state.snapshot(this.template));
+		void putTemplate(row).then(
+			() => {
+				this.saveFailed = false;
+				return this.refreshLibrary();
+			},
+			() => {
+				// a failed write must not look like a successful one, or the next
+				// change would be skipped as "already saved"
+				this.lastSavedJson = null;
+				this.saveFailed = true;
+			}
+		);
 	}
 }
 

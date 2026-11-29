@@ -21,6 +21,14 @@ describe('varsInString', () => {
 	test('allows dots and dashes, ignores stray braces', () => {
 		expect(varsInString('{{lot-no}} {{a.b}} {{}} {{ }} plain')).toEqual(['lot-no', 'a.b']);
 	});
+	test('takes the column names spreadsheets actually have', () => {
+		expect(varsInString('{{Product Name}} {{ Größe }} {{Prix (€)}} {{name (2)}}')).toEqual([
+			'Product Name',
+			'Größe',
+			'Prix (€)',
+			'name (2)'
+		]);
+	});
 });
 
 describe('extractVars', () => {
@@ -176,5 +184,54 @@ describe('splitVars', () => {
 		expect(splitVars('plain')).toEqual([{ text: 'plain', isVar: false }]);
 		expect(splitVars('{{a}}')).toEqual([{ text: 'a', isVar: true }]);
 		expect(splitVars('')).toEqual([]);
+	});
+});
+
+describe('dates the way CSVs write them', () => {
+	const iso = (raw: string) => formatValue(raw, fmt({ kind: 'date' }));
+
+	test('a first part over 12 can only be a day', () => {
+		expect(iso('25/07/2026')).toBe('2026-07-25');
+	});
+
+	test('impossible dates pass through instead of rolling over', () => {
+		expect(iso('2026-02-30')).toBe('2026-02-30');
+		expect(iso('13/13/2026')).toBe('13/13/2026');
+	});
+
+	test('bare numbers are not dates', () => {
+		expect(iso('12')).toBe('12');
+	});
+
+	test('a written-out month still parses', () => {
+		expect(iso('Jul 25 2026')).toBe('2026-07-25');
+	});
+});
+
+describe('numbers in either convention', () => {
+	const two = (raw: string) => formatValue(raw, fmt({ kind: 'number', decimals: 2 }));
+
+	test('a comma followed by anything but three digits is a decimal mark', () => {
+		expect(two('4,99')).toBe('4.99');
+		expect(two('1.234,56')).toBe('1,234.56');
+	});
+
+	test('a comma before three digits groups thousands', () => {
+		expect(two('1,234')).toBe('1,234.00');
+		expect(two('1,234.56')).toBe('1,234.56');
+	});
+});
+
+describe('formatting edge cases', () => {
+	test('title case handles accented first letters', () => {
+		expect(formatValue('élan vital', fmt({ transform: 'title' }))).toBe('Élan Vital');
+	});
+
+	test('truncation never splits an emoji', () => {
+		expect(formatValue('ab😀cd', fmt({ maxChars: 4 }))).toBe('ab😀…');
+	});
+
+	test('a variable named like an Object property is not found on Object', () => {
+		expect(interpolate('{{constructor}}', {})).toBe('{{constructor}}');
 	});
 });

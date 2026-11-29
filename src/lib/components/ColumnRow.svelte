@@ -17,12 +17,18 @@
 	const customized = $derived(editor.isFormatted(column));
 	const sample = $derived(formatValue(data.previewRow?.[column], editor.formatFor(column)));
 
-	function insert() {
+	async function insert() {
 		if (editor.insertPlaceholder(column)) return;
-		navigator.clipboard.writeText(`{{${column}}}`);
-		toast.success(`Copied {{${column}}}`, {
-			description: 'Paste it into a text or barcode field.'
-		});
+		try {
+			await navigator.clipboard.writeText(`{{${column}}}`);
+			toast.success(`Copied {{${column}}}`, {
+				description: 'Paste it into a text or barcode field.'
+			});
+		} catch {
+			toast.error('Could not copy to the clipboard', {
+				description: `Type {{${column}}} into a text or barcode field.`
+			});
+		}
 	}
 </script>
 

@@ -38,7 +38,7 @@ class DataState {
 		if (!row) return {};
 		const out: Record<string, string> = {};
 		for (const v of this.templateVars) {
-			if (v in row) out[v] = formatValue(row[v], editor.formatFor(v));
+			if (Object.hasOwn(row, v)) out[v] = formatValue(row[v], editor.formatFor(v));
 		}
 		return out;
 	}

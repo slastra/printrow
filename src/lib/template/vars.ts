@@ -2,9 +2,10 @@ import { DEFAULT_FORMAT, type ColumnFormat, type Template } from './schema';
 
 export { DEFAULT_FORMAT };
 
-// {{sku}}, {{ product.name }}, {{lot-no}} — first char must be a word char so
-// stray braces in label copy don't register as variables.
-const VAR_RE = /\{\{\s*([A-Za-z0-9_][\w.-]*)\s*\}\}/g;
+// {{sku}}, {{ product.name }}, {{Product Name}}, {{Prix (€)}}: a variable is
+// a CSV column name, and spreadsheets put spaces, accents and punctuation in
+// those. Anything without braces counts, trimmed; an empty {{ }} stays literal.
+const VAR_RE = /\{\{\s*([^{}\s](?:[^{}]*[^{}\s])?)\s*\}\}/g;
 
 export function varsInString(s: string): string[] {
 	return [
@@ -29,20 +30,43 @@ export function extractVars(template: Template): string[] {
 	);
 }
 
+// Unicode-aware, so "élan" becomes "Élan" rather than "éLan".
 const titleCase = (s: string) =>
-	s.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+	s.replace(/[\p{L}\p{N}]\S*/gu, (w) => {
+		const [first, ...rest] = w;
+		return first.toUpperCase() + rest.join('').toLowerCase();
+	});
 
 const MONTHS =
 	'January February March April May June July August September October November December'.split(
 		' '
 	);
 
-/** Numeric value of a CSV cell, tolerating thousands separators and currency symbols. */
+/**
+ * Numeric value of a CSV cell, tolerating currency symbols and either
+ * convention for separators. A comma is the decimal mark when it comes last
+ * and is not followed by exactly three digits: "4,99" and "1.234,56" are
+ * European, "1,234" and "1,234.56" are not.
+ */
 function toNumber(raw: string): number | null {
-	const cleaned = raw.replace(/[\s,$€£¥]/g, '');
-	if (cleaned === '') return null;
-	const n = Number(cleaned);
+	let s = raw.replace(/[\s$€£¥]/g, '');
+	const comma = s.lastIndexOf(',');
+	if (comma > s.lastIndexOf('.') && !/^\d{3}$/.test(s.slice(comma + 1))) {
+		s = s.replace(/\./g, '').replace(',', '.');
+	} else {
+		s = s.replace(/,/g, '');
+	}
+	if (s === '') return null;
+	const n = Number(s);
 	return Number.isFinite(n) ? n : null;
+}
+
+/** A calendar date in local time, or null if the parts are not a real day. */
+function calendarDate(y: number, m: number, d: number): Date | null {
+	const date = new Date(y, m - 1, d);
+	return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d
+		? date
+		: null;
 }
 
 /**
@@ -52,13 +76,20 @@ function toNumber(raw: string): number | null {
 export function parseDate(raw: string): Date | null {
 	const s = raw.trim();
 	let m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(s);
-	if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
-	// US convention when the first part can't be a day-of-month is ambiguous;
-	// CSVs from spreadsheets are overwhelmingly M/D/Y, so take that.
+	if (m) return calendarDate(+m[1], +m[2], +m[3]);
+	// Slashes are ambiguous. Spreadsheets exported in the US write M/D/Y, so
+	// that is the default, but a first part over 12 can only be a day.
 	m = /^(\d{1,2})[/](\d{1,2})[/](\d{4})$/.exec(s);
-	if (m) return new Date(+m[3], +m[1] - 1, +m[2]);
+	if (m) {
+		const [a, b, y] = [+m[1], +m[2], +m[3]];
+		return a > 12 ? calendarDate(y, b, a) : calendarDate(y, a, b);
+	}
 	m = /^(\d{1,2})[.](\d{1,2})[.](\d{4})$/.exec(s);
-	if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+	if (m) return calendarDate(+m[3], +m[2], +m[1]);
+	// Anything else only when it names a month ("Jul 25 2026"): the engine
+	// reads a bare "12" as 2001 and "2026-07" as UTC midnight, a day early in
+	// the Americas.
+	if (!/[a-z]/i.test(s)) return null;
 	const parsed = new Date(s);
 	return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
@@ -130,7 +161,10 @@ export function formatValue(raw: string | undefined, fmt: ColumnFormat = DEFAULT
 
 	out = `${fmt.prefix}${out}${fmt.suffix}`;
 	// truncate after affixes so a prefix can't push past the limit unnoticed
-	if (fmt.maxChars > 0 && out.length > fmt.maxChars) out = out.slice(0, fmt.maxChars - 1) + '…';
+	// counted in characters, not UTF-16 units, so an emoji is never cut in half
+	const chars = Array.from(out);
+	if (fmt.maxChars > 0 && chars.length > fmt.maxChars)
+		out = chars.slice(0, fmt.maxChars - 1).join('') + '…';
 	return out;
 }
 
@@ -163,7 +197,10 @@ export function splitVars(s: string): { text: string; isVar: boolean }[] {
 
 /** Unresolved placeholders stay visible rather than vanishing into blank paper. */
 export function interpolate(s: string, values: Record<string, string | undefined>): string {
-	return s.replace(VAR_RE, (whole, name: string) => values[name] ?? whole);
+	// own properties only: {{constructor}} must not find Object's
+	return s.replace(VAR_RE, (whole, name: string) =>
+		Object.hasOwn(values, name) ? (values[name] ?? whole) : whole
+	);
 }
 
 /** Template variables with no matching column in the loaded CSV. */

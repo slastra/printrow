@@ -58,7 +58,9 @@
 		a.href = url;
 		a.download = name;
 		a.click();
-		URL.revokeObjectURL(url);
+		// revoked later, not straight away: some browsers cancel a download
+		// whose URL is revoked before it starts
+		setTimeout(() => URL.revokeObjectURL(url), 10_000);
 	}
 
 	async function onFile(e: Event) {
@@ -96,7 +98,11 @@
 				<span class="truncate">{editor.template.name}</span>
 			</DropdownMenu.Item>
 			{#each others as t (t.id)}
-				<DropdownMenu.Item onSelect={() => editor.open(t.id)}>
+				<DropdownMenu.Item
+					onSelect={async () => {
+						if (!(await editor.open(t.id))) toast.error('That template could not be opened');
+					}}
+				>
 					<span class="size-4"></span>
 					<span class="truncate">{t.name}</span>
 				</DropdownMenu.Item>

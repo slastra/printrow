@@ -223,6 +223,7 @@
 					<Input
 						id="fmt-pre"
 						placeholder="SKU-"
+						maxlength={8}
 						value={fmt.prefix}
 						oninput={(e) => set({ prefix: e.currentTarget.value })}
 					/>
@@ -232,6 +233,7 @@
 					<Input
 						id="fmt-suf"
 						placeholder=" ea"
+						maxlength={8}
 						value={fmt.suffix}
 						oninput={(e) => set({ suffix: e.currentTarget.value })}
 					/>

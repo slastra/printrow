@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import { toggleMode } from 'mode-watcher';
 	import { editor } from '#lib/template/editor.svelte.js';
 	import { data as csv } from '#lib/template/data.svelte.js';
@@ -25,6 +26,24 @@
 
 	onMount(() => {
 		void editor.load();
+		// the autosave waits 400 ms after the last edit; a tab closed or
+		// switched away inside that window would otherwise lose the edit
+		const flush = () => editor.flushSave();
+		const onHidden = () => document.visibilityState === 'hidden' && flush();
+		window.addEventListener('pagehide', flush);
+		document.addEventListener('visibilitychange', onHidden);
+		return () => {
+			window.removeEventListener('pagehide', flush);
+			document.removeEventListener('visibilitychange', onHidden);
+		};
+	});
+
+	// once per failure streak, not once per keystroke
+	$effect(() => {
+		if (editor.saveFailed)
+			toast.error('Could not save this label', {
+				description: 'The browser refused to store it. Keep this tab open, or export the label.'
+			});
 	});
 </script>
 

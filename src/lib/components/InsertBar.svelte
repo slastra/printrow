@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { toast } from 'svelte-sonner';
 	import { editor } from '#lib/template/editor.svelte.js';
 	import { ELEMENT_META, type ElementKind } from '#lib/template/elements.js';
 	import { pickFile, cn } from '#lib/utils.js';
@@ -21,7 +22,14 @@
 	async function insert(kind: ElementKind) {
 		if (kind === 'image') {
 			const file = await pickFile('image/*');
-			if (file) editor.addImageFromFile(file);
+			if (!file) return;
+			try {
+				await editor.addImageFromFile(file);
+			} catch {
+				toast.error('That image could not be read', {
+					description: 'Try a PNG, JPEG, GIF, WebP or SVG.'
+				});
+			}
 		} else {
 			editor.add(kind);
 		}

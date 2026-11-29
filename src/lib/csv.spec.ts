@@ -33,4 +33,21 @@ describe('parseCsv', () => {
 	test('strips BOM', () => {
 		expect(parseCsv('﻿a\n1').columns).toEqual(['a']);
 	});
+
+	test('rows of nothing but commas are not data', () => {
+		expect(parseCsv('a,b\n1,2\n,,\n , \n').rows).toEqual([{ a: '1', b: '2' }]);
+	});
+
+	test('a quote inside a field is a character, not the start of a quoted field', () => {
+		const { rows } = parseCsv('item,price\nMonitor 24" wide,199\nCable,5\n');
+		expect(rows).toEqual([
+			{ item: 'Monitor 24" wide', price: '199' },
+			{ item: 'Cable', price: '5' }
+		]);
+	});
+
+	test('duplicate headers never collide with a suffix the file already uses', () => {
+		const { columns } = parseCsv('a,a,a (2)\n1,2,3\n');
+		expect(new Set(columns).size).toBe(3);
+	});
 });

@@ -20,13 +20,18 @@
 	let searchField = $state<HTMLInputElement | null>(null);
 	let index = $state<IconEntry[]>([]);
 	let loading = $state(false);
+	let failed = $state(false);
 
 	// the whole set is a lazy chunk: nothing loads until the picker is opened
 	$effect(() => {
-		if (!open || index.length || loading) return;
+		// a failure is retried on the next open, not in a loop while this one
+		// stays open
+		if (!open) failed = false;
+		if (!open || index.length || loading || failed) return;
 		loading = true;
 		loadIcons()
 			.then((i) => (index = i))
+			.catch(() => (failed = true))
 			.finally(() => (loading = false));
 	});
 
@@ -64,6 +69,10 @@
 			<Command.List class="max-h-72">
 				{#if loading}
 					<div class="py-6 text-center text-sm text-muted-foreground">Loading icons…</div>
+				{:else if failed}
+					<div class="py-6 text-center text-sm text-muted-foreground">
+						Icons failed to load. Close this and try again.
+					</div>
 				{:else if results.length === 0}
 					<Command.Empty>No icon matches “{query}”.</Command.Empty>
 				{:else}

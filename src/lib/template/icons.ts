@@ -29,7 +29,12 @@ export function loadIcons(): Promise<IconEntry[]> {
 		return Object.keys(tagMap)
 			.map((name) => ({ name, tags: tagMap[name] ?? [], svg: svgMap[pascal(name)] }))
 			.filter((e): e is IconEntry => typeof e.svg === 'string');
-	})();
+	})().catch((err) => {
+		// a failed chunk load (offline, or a redeploy that renamed it) must not
+		// be cached forever: the next open tries again
+		indexPromise = undefined;
+		throw err;
+	});
 	return indexPromise;
 }
 

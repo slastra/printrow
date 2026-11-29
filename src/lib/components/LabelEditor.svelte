@@ -36,6 +36,14 @@
 	// Konva owns node state mid-gesture; rebuilding under the pointer would
 	// yank the object out of the user's hand.
 	let gesture = false;
+	/**
+	 * Bumped when a gesture ends, to rebuild from the model even if the model
+	 * did not change: a drag past the label edge is clamped back to where the
+	 * element already was, and without a rebuild the node stays where it was
+	 * dropped while the print uses the clamped position. A delete during the
+	 * gesture is skipped by the rebuild for the same reason.
+	 */
+	let settled = $state(0);
 	let buildGen = 0;
 	// nodes + start positions of the whole selection while one member is dragged
 	let dragStarts: Map<string, { node: Konva.Shape; x: number; y: number }> | null = null;
@@ -315,13 +323,16 @@
 	}
 
 	function errorNode(k: KonvaNS, el: AnyElement): Konva.Shape {
-		// Invalid barcode data (e.g. letters in an EAN-13) — visible, not fatal.
+		// Invalid barcode data (e.g. letters in an EAN-13), an image the browser
+		// cannot decode: visible, not fatal. It takes the element's full box, or
+		// resizing it would write the text's own small height back to the model.
 		return new k.Text({
 			id: el.id,
 			x: el.x,
 			y: el.y,
 			width: el.w,
-			text: '⚠ invalid barcode data',
+			height: el.h,
+			text: el.type === 'barcode' ? '⚠ invalid barcode data' : '⚠ could not draw this',
 			fontSize: 14,
 			fill: '#b91c1c'
 		});
@@ -355,6 +366,7 @@
 		});
 		node.on('dragend', () => {
 			gesture = false;
+			settled++;
 			if (dragStarts) {
 				for (const [id, s] of dragStarts) {
 					editor.updateGeometry(id, { x: s.node.x(), y: s.node.y() });
@@ -393,6 +405,7 @@
 		});
 		node.on('transformend', () => {
 			gesture = false;
+			settled++;
 			const el = editor.byId(node.id());
 			const scaleX = node.scaleX();
 			const scaleY = node.scaleY();
@@ -440,6 +453,7 @@
 		// with a CSV loaded and preview on, the canvas shows the preview row's
 		// real values; otherwise the raw {{placeholders}} stay visible
 		const values = data.previewValues;
+		void settled;
 		const k = K;
 		if (!k || !layer) return;
 		const gen = ++buildGen;
@@ -552,16 +566,29 @@
 		window.addEventListener('pointerup', up);
 	}
 
+	/** Focused controls that use these keys themselves. */
+	const CONTROL =
+		'button, a[href], [role="slider"], [role="switch"], [role="radio"], [role="checkbox"], [role="menuitem"], [role="option"], [role="tab"]';
+
 	function onKeydown(e: KeyboardEvent) {
 		const t = e.target as HTMLElement;
 		if (
+			e.defaultPrevented ||
 			t instanceof HTMLInputElement ||
 			t instanceof HTMLTextAreaElement ||
 			t instanceof HTMLSelectElement ||
-			t.isContentEditable
+			t.isContentEditable ||
+			// a dialog or menu over the canvas owns the keyboard
+			t.closest?.('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')
 		)
 			return;
 		const mod = e.ctrlKey || e.metaKey;
+		// A focused slider, switch or button takes arrows and Backspace as its
+		// own: a slider moves its thumb, so nudging the element as well would
+		// change two things with one key, and Backspace after clicking a switch
+		// would delete the element being edited. Shortcuts with a modifier
+		// still work from there.
+		if (!mod && t.closest?.(CONTROL)) return;
 		const key = e.key.toLowerCase();
 		if (mod && key === 'z' && !e.shiftKey) {
 			e.preventDefault();

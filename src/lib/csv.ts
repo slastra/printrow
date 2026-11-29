@@ -22,8 +22,9 @@ export function parseCsv(text: string): CsvData {
 	};
 	const endRecord = () => {
 		endField();
-		// a lone newline produces one empty field — not a data row
-		if (record.length > 1 || record[0] !== '') records.push(record);
+		// a blank line, or a row of nothing but commas as spreadsheets leave at
+		// the end, is not a data row: it would print as a blank label
+		if (record.some((f) => f.trim() !== '')) records.push(record);
 		record = [];
 	};
 
@@ -40,7 +41,9 @@ export function parseCsv(text: string): CsvData {
 			} else {
 				field += c;
 			}
-		} else if (c === '"') {
+		} else if (c === '"' && field === '') {
+			// a quote opens a quoted field only at its start; mid-field, as in
+			// `24" monitor`, it is just a character, or it would swallow the file
 			inQuotes = true;
 		} else if (c === ',') {
 			endField();
@@ -54,12 +57,13 @@ export function parseCsv(text: string): CsvData {
 
 	if (!records.length) return { columns: [], rows: [] };
 
-	const seen = new Map<string, number>();
+	const taken = new Set<string>();
 	const columns = records[0].map((h, i) => {
-		let name = h.trim() || `column${i + 1}`;
-		const n = seen.get(name) ?? 0;
-		seen.set(name, n + 1);
-		if (n) name = `${name} (${n + 1})`;
+		const base = h.trim() || `column${i + 1}`;
+		let name = base;
+		// keep counting past suffixes the file already uses: `a, a, a (2)`
+		for (let n = 2; taken.has(name); n++) name = `${base} (${n})`;
+		taken.add(name);
 		return name;
 	});
 
