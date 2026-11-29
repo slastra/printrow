@@ -173,7 +173,7 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-sm">
 		<Dialog.Header>
-			<Dialog.Title>Print</Dialog.Title>
+			<Dialog.Title>{printer.connected ? 'Print' : 'Connect printer'}</Dialog.Title>
 			<Dialog.Description>
 				{#if printer.connected}
 					Connected over Bluetooth.
