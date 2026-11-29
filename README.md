@@ -1,6 +1,6 @@
 # printrow
 
-Browser label designer for KNAON Y50P, NIIMBOT B1, Labeer Y43BT and Core Innovations CTP800BD thermal printers that batch-prints CSV rows over Web Bluetooth.
+Browser label designer for KNAON Y50P, NIIMBOT B1, Labeer Y43BT, Core Innovations CTP800BD and POLONO PM220S thermal printers that batch-prints CSV rows over Web Bluetooth.
 
 [![protocol](https://img.shields.io/badge/protocol-yplib-blue)](https://github.com/slastra/yplib)
 [![protocol](https://img.shields.io/badge/protocol-nblib-blue)](https://github.com/slastra/nblib)
@@ -11,7 +11,7 @@ Browser label designer for KNAON Y50P, NIIMBOT B1, Labeer Y43BT and Core Innovat
 
 Live: **[printrow.lastra.us](https://printrow.lastra.us)**
 
-No drivers, no installs, no print server: design a label in the browser, bind `{{variables}}` to CSV columns, and batch-print to a **KNAON Y50P**, a **NIIMBOT B1**, a **Labeer Y43BT** or a **Core Innovations CTP800BD** thermal printer directly from the page.
+No drivers, no installs, no print server: design a label in the browser, bind `{{variables}}` to CSV columns, and batch-print to a **KNAON Y50P**, a **NIIMBOT B1**, a **Labeer Y43BT**, a **Core Innovations CTP800BD** or a **POLONO PM220S** thermal printer directly from the page.
 
 ## Features
 
@@ -26,7 +26,7 @@ No drivers, no installs, no print server: design a label in the browser, bind `{
   <img src="src/lib/assets/printer.png" alt="A KNAON Y50P thermal printer, lid closed, presenting a freshly printed label that reads PRINTROW above a barcode" width="440">
 </p>
 
-All four printers below have printed real labels over Web Bluetooth.
+All five printers below have printed real labels over Web Bluetooth.
 
 ### KNAON Y50P
 
@@ -66,24 +66,34 @@ One difference is in the flow channel: it grants ten write credits on connecting
 
 Don't pair it in your desktop's Bluetooth settings: that pairs over classic, and BlueZ then uses classic regardless. Chrome on other platforms does not go through BlueZ and should need none of this, though only Linux has been tested.
 
+### POLONO PM220S
+
+A battery-powered 2 in label printer at 203 dpi, with the B1's **384-dot (48 mm) head** centered on 50 mm stock. Designs up to 50 mm are accepted and the outer 1 mm on each side is dropped. It speaks plain TSPL on `ff00` like the two shipping printers, with density 0 to 15, and advertises as `PM220S`.
+
+It is the one TSPL printer here that answers back. The status dot is real, the dialog shows its firmware and hardware versions, and the driver asks for its status before each label, so a fault stops the run instead of spooling into it. Its flow channel, on the other hand, says nothing at all, so writes go out unmetered at a fixed size.
+
+Verified on POLONO's own 50 × 30 mm gap roll at density 8. **Generic rolls work too.** POLONO's rolls carry an RFID tag, but unlike the B1 this printer does not need one: a roll with no tag prints just as dark, also after the printer has been switched off and on with it loaded. One thing is not verified: only the ready and printing states have been seen on the wire, and the lid and paper faults follow the TSPL standard.
+
+On Linux it needs the same one-time BlueZ setup as [the CTP800BD](#core-innovations-ctp800bd), with its own address in the two commands, for the same reason: classic and BLE on one public address.
+
 **Have a different NIIMBOT?** Only the B1 is supported here. For the rest of the family use [niimblue](https://github.com/MultiMote/niimblue), a browser label designer built on [niimbluelib](https://github.com/MultiMote/niimbluelib).
 
 ## Browser support
 
-Web Bluetooth is Chromium-only. Chrome on **Linux** additionally needs `chrome://flags/#enable-web-bluetooth` and a relaunch; `#enable-web-bluetooth-new-permissions-backend` is optional but lets a known printer reconnect with no scan. ChromeOS has it on by default. Everything except printing works in any modern browser. The CTP800BD also needs BlueZ set to reach it over BLE; see [its section](#core-innovations-ctp800bd).
+Web Bluetooth is Chromium-only. Chrome on **Linux** additionally needs `chrome://flags/#enable-web-bluetooth` and a relaunch; `#enable-web-bluetooth-new-permissions-backend` is optional but lets a known printer reconnect with no scan. ChromeOS has it on by default. Everything except printing works in any modern browser. The CTP800BD and PM220S also need BlueZ set to reach them over BLE; see [the CTP800BD's section](#core-innovations-ctp800bd).
 
 Discovery deliberately filters by device name, never by service UUID: a service-UUID filter makes Chrome push a `SetDiscoveryFilter` UUID list to BlueZ, which segfaults `bluetoothd` 5.87 on desktop Linux.
 
 ## How it works
 
-The Y50P and B1 speak proprietary framed binary protocols (through [yplib](https://github.com/slastra/yplib) and [nblib](https://github.com/slastra/nblib)) and accept nothing but a 1-bit bitmap. The Y43BT and CTP800BD speak TSPL through [tsplib](https://github.com/slastra/tsplib), which has fonts and barcodes of its own, but they go unused: they get a bitmap too. Everything is rendered host-side, which is what makes the preview trustworthy:
+The Y50P and B1 speak proprietary framed binary protocols (through [yplib](https://github.com/slastra/yplib) and [nblib](https://github.com/slastra/nblib)) and accept nothing but a 1-bit bitmap. The Y43BT, CTP800BD and PM220S speak TSPL through [tsplib](https://github.com/slastra/tsplib), which has fonts and barcodes of its own, but they go unused: they get a bitmap too. Everything is rendered host-side, which is what makes the preview trustworthy:
 
 - **A zod model is the single source of truth**; Konva is a view of it. The same node builder feeds the editor canvas and the print rasterizer, so they cannot drift.
 - **The preview renders at the printer's real resolution**: 203 dpi, hard 1-bit threshold, Atkinson dithering for photos. The dot grid on screen _is_ the label, stair-steps and all.
 - **Barcodes snap their module grid to whole printer dots** at any element size. Fractional modules are what make scaled barcodes both blurry and marginal under a scanner.
 - **Stock colour and die-cut shape are preview-only.** The head burns black onto whatever stock is loaded; a coloured background reaching the thresholder would print the label solid black.
 - **Transport**: BLE GATT writes in 20-byte chunks with pacing, with bidirectional status (ready / cover open / out of paper) polled between labels.
-- **One driver seam** covers all four printers, because below it they are shaped nothing alike: YPL streams a framed raster one way, NIIMBOT holds a request/response conversation with a reply expected per command, and the TSPL printers take plain TSPL, metered out by write credits where the printer returns them. The app hands a driver a canvas; everything under that belongs to the protocol library.
+- **One driver seam** covers all five printers, because below it they are shaped nothing alike: YPL streams a framed raster one way, NIIMBOT holds a request/response conversation with a reply expected per command, and the TSPL printers take plain TSPL, metered out by write credits where the printer returns them and checked by a status query where it answers one. The app hands a driver a canvas; everything under that belongs to the protocol library.
 
 Both wire formats are unforgiving in the same specific way, worth knowing if you fork this: a raster row that isn't the width the printer was told to expect shifts everything after it and can hang the firmware. Both libraries refuse to encode one rather than transmit it.
 
@@ -120,7 +130,7 @@ The Y50P protocol lives in **[yplib](https://github.com/slastra/yplib)**, revers
 
 The B1 protocol lives in **[nblib](https://github.com/slastra/nblib)**, a port of **[niimbluelib](https://github.com/MultiMote/niimbluelib)** (MIT) by [MultiMote](https://github.com/MultiMote); the reverse-engineering of the NIIMBOT format is entirely their work. nblib exists to be browser-only, dependency-free ESM that discovers by device name rather than by service UUID; its encoder is verified byte for byte against niimbluelib's across hundreds of rasters. Its `ACKNOWLEDGEMENTS.md` records what came from where.
 
-The Y43BT's and CTP800BD's BLE interfaces were mapped by probing the hardware directly; **[tsplib](https://github.com/slastra/tsplib)**'s `FINDINGS.md` records how.
+The Y43BT's, CTP800BD's and PM220S's BLE interfaces were mapped by probing the hardware directly; **[tsplib](https://github.com/slastra/tsplib)**'s `FINDINGS.md` records how.
 
 **Have a FlashToy U8?** Go to [Souukou/OpenBluetoothPrinter](https://github.com/Souukou/OpenBluetoothPrinter) (MIT), a separate derivation of the same protocol (they call it YPL) that targets that printer directly. Three status bits in `protocol.ts` come from their work and are credited there.
 

@@ -29,6 +29,11 @@ describe('print head widths', () => {
 		for (const m of MODEL_LIST) expect(m.printheadDots).toBeLessThanOrEqual(m.stockDots);
 	});
 
+	test('the PM220S has the same 48 mm head on 50 mm stock', () => {
+		expect(MODELS.pm220s.printheadDots).toBe(384);
+		expect(stockWidthMm(MODELS.pm220s)).toBe(50);
+	});
+
 	test('the Y50P is 50 mm', () => {
 		expect(printableWidthMm(MODELS.y50p)).toBe(50);
 	});
@@ -85,11 +90,17 @@ describe('fitsPrinter', () => {
 		expect(fitsPrinter(dots(103, 152), 'top', MODELS.ctp800).fits).toBe(false);
 	});
 
+	test('50 mm stock fits the PM220S, and 51 mm does not', () => {
+		expect(fitsPrinter(dots(50, 30), 'top', MODELS.pm220s).fits).toBe(true);
+		expect(fitsPrinter(dots(51, 30), 'top', MODELS.pm220s).fits).toBe(false);
+	});
+
 	test('inch stock wider than 2 in is refused by the 50 mm printers, not squeezed', () => {
 		for (const label of ['4 × 6 in', '2 × 1 in']) {
 			const p = MEDIA_PRESETS.find((x) => x.label === label)!;
 			expect(fitsPrinter(dots(p.wMm, p.hMm), 'top', MODELS.y50p).fits).toBe(false);
 			expect(fitsPrinter(dots(p.wMm, p.hMm), 'top', MODELS.b1).fits).toBe(false);
+			expect(fitsPrinter(dots(p.wMm, p.hMm), 'top', MODELS.pm220s).fits).toBe(false);
 		}
 	});
 

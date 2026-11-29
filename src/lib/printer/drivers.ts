@@ -23,6 +23,8 @@ import {
 } from '@slastra/nblib/web-bluetooth';
 import {
 	buildLabel,
+	describeStatus as tsDescribe,
+	isFault as tsIsFault,
 	imageDataToRows as tsRows,
 	printJob as tsPrint,
 	type MediaType
@@ -72,7 +74,7 @@ export interface PrintRunOptions {
  * library behind it, and the three are shaped nothing alike: YPL streams a
  * framed raster one way, NIIMBOT holds a request/response conversation, and
  * the TSPL printers take plain TSPL down a BLE pipe, metered by credits where
- * the printer returns them.
+ * the printer returns them and checked by a status query where it answers one.
  */
 export interface PrinterLink {
 	readonly deviceName: string;
@@ -207,9 +209,10 @@ const b1: PrinterDriver = {
 const TSPL_MEDIA: Record<number, MediaType> = { 0: 'gap', 1: 'mark', 2: 'continuous' };
 
 /**
- * The TSPL printers share one BLE module family: TSPL on `ff00`/`ff02` and a
- * flow channel on `ff03`. They differ in the name they advertise and in
- * whether that flow channel ever hands a credit back.
+ * The TSPL printers share one GATT layout: TSPL on `ff00`/`ff02` and a flow
+ * channel on `ff03`. They differ in the name they advertise, in whether that
+ * flow channel ever hands a credit back, and in whether they answer a status
+ * query. tsplib knows the last from the name the printer connects under.
  */
 function tsplDriver(
 	model: PrinterModel,
@@ -221,23 +224,42 @@ function tsplDriver(
 		isSecureContext: tsIsSecure,
 		async connect(onDisconnect) {
 			const conn = await tsConnect({ ...link, onDisconnect });
+			const answers = conn.printer?.status === true;
+			// Asked before each label, so a jam or an open lid stops the run at
+			// the next label rather than spooling the rest into it. Silence is
+			// not a fault: the label still goes.
+			const checked = {
+				async send(bytes: Uint8Array) {
+					const v = answers ? await conn.readStatus() : null;
+					if (v !== null && tsIsFault(v)) throw new Error(`printer reports ${tsDescribe(v)}`);
+					await conn.send(bytes);
+				}
+			};
 			return {
 				deviceName: conn.deviceName,
 				disconnect: () => conn.disconnect(),
-				// Neither printer answers a status query anyone has found, so the
-				// dot stays grey. With credits on, a stalled job still fails: tsplib
-				// gives up when the printer stops handing back write credits.
-				readStatus: async () => ({ ready: null, text: 'unknown' }),
+				// The Y43BT and CTP800BD answer no status query anyone has found,
+				// so their dot stays grey. With credits on, a stalled job still
+				// fails: tsplib gives up when the printer stops handing back write
+				// credits. The PM220S answers TSPL's status byte.
+				async readStatus() {
+					const v = answers ? await conn.readStatus() : null;
+					if (v === null) return { ready: null, text: 'unknown' };
+					return { ready: !tsIsFault(v), text: tsDescribe(v) };
+				},
 				print(builds, { density, labelType, onProgress, signal }) {
 					const media = TSPL_MEDIA[labelType] ?? 'gap';
 					return tsPrint(
-						conn,
+						checked,
 						builds.map((build) => async () => {
 							const cv = await build();
+							// Stock wider than the head loses its overhang evenly off both
+							// edges, as on the B1. Only the PM220S has any to lose.
+							const rows = trimAcross(tsRows(imageData(cv)), model.printheadDots, 'top');
 							// TSPL is told the label size outright, so it comes from the
-							// canvas, which is the template's size in dots
-							return buildLabel(tsRows(imageData(cv)), {
-								widthMm: cv.width / model.dotsPerMm,
+							// raster: the template's size in dots, less that trim
+							return buildLabel(rows, {
+								widthMm: rows[0].length / model.dotsPerMm,
 								heightMm: cv.height / model.dotsPerMm,
 								media,
 								density
@@ -245,7 +267,14 @@ function tsplDriver(
 						}),
 						{ onProgress, signal }
 					);
-				}
+				},
+				...(answers && {
+					async readVersions() {
+						const config = await conn.readConfig();
+						if (!config) throw new Error('printer did not answer CONFIG?');
+						return { firmware: config.firmware, hardware: config.hardware };
+					}
+				})
 			};
 		}
 	};
@@ -259,4 +288,9 @@ const y43 = tsplDriver(MODELS.y43, { namePrefix: 'Y43BT', credits: true });
 // The cost is the only fault signal: a jammed printer no longer fails the job.
 const ctp800 = tsplDriver(MODELS.ctp800, { namePrefix: 'Shipping Printer', credits: false });
 
-export const DRIVERS: Record<PrinterId, PrinterDriver> = { y50p, b1, y43, ctp800 };
+// Advertises as plain `PM220S`. Its flow channel is silent, so it goes
+// unmetered like the CTP800BD, but it is the one TSPL printer here that says
+// how it is: a status byte before each label, and its versions on connecting.
+const pm220s = tsplDriver(MODELS.pm220s, { namePrefix: 'PM220S', credits: false });
+
+export const DRIVERS: Record<PrinterId, PrinterDriver> = { y50p, b1, y43, ctp800, pm220s };

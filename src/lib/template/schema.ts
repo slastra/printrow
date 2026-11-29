@@ -109,7 +109,13 @@ export const MEDIA_PRESETS: MediaPreset[] = [
 	{ label: '2 × 1 in', wMm: 51, hMm: 25 }
 ];
 
-export const PRINTER_IDS = ['y50p', 'b1', 'y43', 'ctp800'] as const satisfies readonly PrinterId[];
+export const PRINTER_IDS = [
+	'y50p',
+	'b1',
+	'y43',
+	'ctp800',
+	'pm220s'
+] as const satisfies readonly PrinterId[];
 export const PRINT_DIRECTIONS = ['top', 'left'] as const;
 
 /**

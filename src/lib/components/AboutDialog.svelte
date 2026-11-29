@@ -92,6 +92,12 @@
 						not stop the run. On Linux, BlueZ has to be set to reach it over BLE; the README has the
 						two steps.
 					</li>
+					<li>
+						<strong class="font-medium text-foreground">POLONO PM220S</strong>: a battery 2 in
+						printer with a 48 mm head, verified on POLONO's own 50 × 30 mm roll. It reports its
+						status, so a fault stops the run. Generic rolls with no RFID tag print fine. On Linux it
+						needs the same BlueZ steps as the CTP800BD.
+					</li>
 				</ul>
 				<p class="text-xs text-muted-foreground">
 					Pick the target printer in the label panel: it sets the printable width, which differs
