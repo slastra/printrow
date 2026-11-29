@@ -17,9 +17,9 @@
         "@fontsource/bebas-neue": "^5.3.0",
         "@fontsource/ibm-plex-mono": "^5.3.0",
         "@fontsource/pacifico": "^5.3.0",
-        "@slastra/nblib": "^0.3.0",
+        "@slastra/nblib": "^0.3.1",
         "@slastra/tsplib": "^0.4.0",
-        "@slastra/yplib": "^0.1.1",
+        "@slastra/yplib": "^0.1.2",
         "bwip-js": "^4.11.4",
         "konva": "^10.9.0",
         "lucide-static": "^1.61.0",
@@ -135,11 +135,11 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.0.1", "", {}, "sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw=="],
 
-    "@slastra/nblib": ["@slastra/nblib@0.3.0", "", {}, "sha512-mqPVZmFfMn8P9f6VGX1pTedhXUjSjgtJGaUpaA9OXxOqAOtHfhKjZcG+r2QOFPVmbAfc24xGVJkTQJoiQf8bLw=="],
+    "@slastra/nblib": ["@slastra/nblib@0.3.1", "", {}, "sha512-jA/TeIHkVaXu7RDEW4ozHDUPdkUXE9mMEcE9CkUHq6U6NE3D2uwhz5BMi5ZE0AA2jOgD7NH03ZUub0DJlA9MtA=="],
 
     "@slastra/tsplib": ["@slastra/tsplib@0.4.0", "", {}, "sha512-YMST4YwPcFfMWY0Rzx3ws46i0ElQjJmfuohql6U75kRxjaq2skRchJoIiEQ0oNCcjz9lNKMewgI+iGzUi8dgYQ=="],
 
-    "@slastra/yplib": ["@slastra/yplib@0.1.1", "", {}, "sha512-AeQ3hbq2v8RYwtdOYRdQM8rmv4XlI8Wh4Ef30s2Gush1M8e0iJ+qUArr7D5ichLmnUJ6ppvTEPG5e64AOmmsew=="],
+    "@slastra/yplib": ["@slastra/yplib@0.1.2", "", {}, "sha512-WeOwyDPjHUhPVi3Y1h+cu0nD9WlN22omNtsVu0j1ubZ+P8/Y8xqeSPu0fKHYQ2ARtF1mbdPHlsJJKrtm99VQKg=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 

@@ -122,9 +122,10 @@ class PrinterState {
 	}
 
 	/**
-	 * Drop the connection. The state is reset here rather than left to the
-	 * driver's disconnect callback, because nblib unhooks that callback before
-	 * it disconnects, so for the B1 it never fires.
+	 * Drop the connection. The state is reset here as well as by the driver's
+	 * disconnect callback, which nblib before 0.3.1 never fired for a
+	 * deliberate disconnect. The second reset finds the link already gone and
+	 * does nothing.
 	 */
 	disconnect() {
 		const link = this.link;
