@@ -14,6 +14,7 @@
 	{#if printer.connected}
 		<!-- connection is a quiet aside on the action, not the action itself -->
 		<span class={cn('size-1.5 rounded-full', printer.statusColor)}></span>
+		<span class="sr-only">(printer {printer.statusText})</span>
 	{/if}
 </Button>
 

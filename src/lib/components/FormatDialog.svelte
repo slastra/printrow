@@ -207,10 +207,18 @@
 						onValueChange={(v) => set({ transform: (v || 'none') as ColumnFormat['transform'] })}
 						class="w-full"
 					>
-						<ToggleGroup.Item value="none" class="flex-1 text-xs">Aa</ToggleGroup.Item>
-						<ToggleGroup.Item value="upper" class="flex-1 text-xs">AA</ToggleGroup.Item>
-						<ToggleGroup.Item value="lower" class="flex-1 text-xs">aa</ToggleGroup.Item>
-						<ToggleGroup.Item value="title" class="flex-1 text-xs">Ab</ToggleGroup.Item>
+						<ToggleGroup.Item value="none" class="flex-1 text-xs" aria-label="As written"
+							>Aa</ToggleGroup.Item
+						>
+						<ToggleGroup.Item value="upper" class="flex-1 text-xs" aria-label="Uppercase"
+							>AA</ToggleGroup.Item
+						>
+						<ToggleGroup.Item value="lower" class="flex-1 text-xs" aria-label="Lowercase"
+							>aa</ToggleGroup.Item
+						>
+						<ToggleGroup.Item value="title" class="flex-1 text-xs" aria-label="Title case"
+							>Ab</ToggleGroup.Item
+						>
 					</ToggleGroup.Root>
 				</div>
 			{/if}

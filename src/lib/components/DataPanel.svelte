@@ -30,6 +30,7 @@
 			size="icon"
 			class="-mt-0.5 -mr-1 size-7 shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
 			title="Remove this CSV"
+			aria-label="Remove this CSV"
 			onclick={() => data.clear()}
 		>
 			<XIcon />
@@ -58,13 +59,27 @@
 			<Label for="preview" class="text-xs">Preview data</Label>
 		</div>
 		<div class="flex items-center gap-1">
-			<Button variant="ghost" size="icon" class="size-7" onclick={() => data.step(-1)}>
+			<Button
+				variant="ghost"
+				size="icon"
+				class="size-7"
+				aria-label="Previous row"
+				title="Previous row"
+				onclick={() => data.step(-1)}
+			>
 				<ChevronLeftIcon />
 			</Button>
 			<span class="text-xs text-muted-foreground tabular-nums">
 				{data.previewIndex + 1}/{data.rows.length}
 			</span>
-			<Button variant="ghost" size="icon" class="size-7" onclick={() => data.step(1)}>
+			<Button
+				variant="ghost"
+				size="icon"
+				class="size-7"
+				aria-label="Next row"
+				title="Next row"
+				onclick={() => data.step(1)}
+			>
 				<ChevronRightIcon />
 			</Button>
 		</div>

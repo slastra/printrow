@@ -236,6 +236,7 @@
 						size="icon"
 						class="size-7 shrink-0 cursor-pointer"
 						title="Refresh status"
+						aria-label="Refresh status"
 						disabled={printer.busy}
 						onclick={() => printer.readStatus()}
 					>
@@ -296,6 +297,7 @@
 								     carries it, the way the inspector's sliders do -->
 								<div class="flex h-8 items-center">
 									<Slider
+										label="Density"
 										type="single"
 										value={density}
 										onValueChange={(v) => (density = v)}
@@ -365,7 +367,14 @@
 								{printer.progress.done}/{printer.progress.total}
 							</span>
 						</div>
-						<div class="h-1.5 overflow-hidden rounded-full bg-muted">
+						<div
+							class="h-1.5 overflow-hidden rounded-full bg-muted"
+							role="progressbar"
+							aria-label="Print progress"
+							aria-valuemin={0}
+							aria-valuemax={printer.progress.total}
+							aria-valuenow={printer.progress.done}
+						>
 							<div
 								class="h-full rounded-full bg-primary transition-[width] duration-200"
 								style="width: {(printer.progress.done / printer.progress.total) * 100}%"

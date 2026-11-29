@@ -51,5 +51,6 @@
 	{...rest}
 >
 	<span class={cn('size-1.5 shrink-0 rounded-full', DOT[status])}></span>
+	<span class="sr-only">{TITLE[status]}:</span>
 	<span class={inline ? undefined : 'truncate'}>{name}</span>
 </span>

@@ -158,6 +158,7 @@
 						style="background: {c.value}"
 						title={c.label}
 						aria-label={c.label}
+						aria-pressed={editor.template.stockColor === c.value}
 						onclick={() => editor.setStockColor(c.value)}
 					></button>
 				{/each}
@@ -180,6 +181,7 @@
 				</span>
 			</div>
 			<Slider
+				label="Corner rounding"
 				type="single"
 				value={editor.template.stockRadius}
 				onValueChange={setStockRadius}
@@ -285,6 +287,7 @@
 					/>
 				</div>
 				<Slider
+					label="Font size"
 					type="single"
 					value={el.fontSize}
 					onValueChange={setFontSize}
@@ -328,6 +331,8 @@
 								variant={el.align === a.value ? 'secondary' : 'ghost'}
 								size="icon"
 								title="Align {a.value}"
+								aria-label="Align {a.value}"
+								aria-pressed={el.align === a.value}
 								onclick={() => editor.update({ align: a.value })}
 							>
 								<a.icon />
@@ -340,6 +345,8 @@
 								variant={el.verticalAlign === v.value ? 'secondary' : 'ghost'}
 								size="icon"
 								title="Align {v.label.toLowerCase()}"
+								aria-label="Align {v.label.toLowerCase()}"
+								aria-pressed={el.verticalAlign === v.value}
 								onclick={() => editor.update({ verticalAlign: v.value })}
 							>
 								<v.icon />
@@ -356,6 +363,7 @@
 					</span>
 				</div>
 				<Slider
+					label="Line height"
 					type="single"
 					value={el.lineHeight}
 					onValueChange={setLineHeight}
@@ -372,6 +380,7 @@
 					</span>
 				</div>
 				<Slider
+					label="Letter spacing"
 					type="single"
 					value={el.letterSpacing}
 					onValueChange={setLetterSpacing}
@@ -450,6 +459,7 @@
 						<span class="text-xs text-muted-foreground tabular-nums">{el.thickness}</span>
 					</div>
 					<Slider
+						label="Thickness"
 						type="single"
 						value={el.thickness}
 						onValueChange={setThickness}
@@ -480,6 +490,7 @@
 					<span class="text-xs text-muted-foreground tabular-nums">{el.radius}</span>
 				</div>
 				<Slider
+					label="Corner radius"
 					type="single"
 					value={el.radius}
 					onValueChange={setRadius}
@@ -518,6 +529,7 @@
 					<span class="text-xs text-muted-foreground tabular-nums">{el.strokeWidth}</span>
 				</div>
 				<Slider
+					label="Stroke width"
 					type="single"
 					value={el.strokeWidth}
 					onValueChange={setStroke}
@@ -568,6 +580,7 @@
 					</div>
 				</div>
 				<Slider
+					label="Threshold"
 					type="single"
 					value={el.cutoff}
 					onValueChange={setCutoff}

@@ -673,7 +673,14 @@
 		class="absolute right-3 bottom-16 z-10 flex float-in-up flex-col-reverse items-center gap-0.5 tool-surface p-1 lg:bottom-3 lg:flex-row lg:gap-1"
 		style="animation-delay: 240ms"
 	>
-		<Button variant="ghost" size="icon" class="size-7" onclick={() => stepZoom(-1)}>
+		<Button
+			variant="ghost"
+			size="icon"
+			class="size-7"
+			aria-label="Zoom out"
+			title="Zoom out"
+			onclick={() => stepZoom(-1)}
+		>
 			<MinusIcon />
 		</Button>
 		<!-- vertical rail has no room for the percentage; the fit action stays,
@@ -687,7 +694,14 @@
 			<span class="hidden lg:inline">{Math.round(zoom * 100)}%</span>
 			<span class="sr-only">Fit to window</span>
 		</button>
-		<Button variant="ghost" size="icon" class="size-7" onclick={() => stepZoom(1)}>
+		<Button
+			variant="ghost"
+			size="icon"
+			class="size-7"
+			aria-label="Zoom in"
+			title="Zoom in"
+			onclick={() => stepZoom(1)}
+		>
 			<PlusIcon />
 		</Button>
 	</div>
