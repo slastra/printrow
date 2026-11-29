@@ -64,7 +64,10 @@
 	}
 </script>
 
-<Select.Root type="single" value={isPreset ? current : 'custom'} onValueChange={onChange}>
+<!-- A custom size selects nothing, rather than "custom": bits-ui ignores
+     picking the item that is already selected, so Custom… could never be
+     reopened to edit a custom size. -->
+<Select.Root type="single" value={isPreset ? current : ''} onValueChange={onChange}>
 	<Select.Trigger class="w-full">
 		<RulerIcon class="size-4 text-muted-foreground" />
 		{currentLabel}
@@ -81,7 +84,9 @@
 	<Dialog.Content class="sm:max-w-sm">
 		<Dialog.Header>
 			<Dialog.Title>Custom media size</Dialog.Title>
-			<Dialog.Description>Label stock dimensions in millimetres.</Dialog.Description>
+			<Dialog.Description>
+				{round ? 'Round label diameter' : 'Label stock dimensions'} in millimeters.
+			</Dialog.Description>
 		</Dialog.Header>
 		<form
 			class="space-y-4"
@@ -90,19 +95,26 @@
 				applyCustom();
 			}}
 		>
-			<div class="grid grid-cols-2 gap-3">
+			{#if round}
 				<div class="space-y-1.5">
-					<Label for="media-w">Width (mm)</Label>
-					<Input id="media-w" type="number" min={MEDIA_MIN_MM} max={maxWmm} bind:value={wMm} />
+					<Label for="media-d">Diameter (mm)</Label>
+					<Input id="media-d" type="number" min={MEDIA_MIN_MM} max={maxWmm} bind:value={wMm} />
 				</div>
-				<div class="space-y-1.5">
-					<Label for="media-h">Height (mm)</Label>
-					<Input id="media-h" type="number" min={MEDIA_MIN_MM} max={maxHmm} bind:value={hMm} />
+			{:else}
+				<div class="grid grid-cols-2 gap-3">
+					<div class="space-y-1.5">
+						<Label for="media-w">Width (mm)</Label>
+						<Input id="media-w" type="number" min={MEDIA_MIN_MM} max={maxWmm} bind:value={wMm} />
+					</div>
+					<div class="space-y-1.5">
+						<Label for="media-h">Height (mm)</Label>
+						<Input id="media-h" type="number" min={MEDIA_MIN_MM} max={maxHmm} bind:value={hMm} />
+					</div>
 				</div>
-			</div>
+			{/if}
 			<p class="text-xs text-muted-foreground">
-				Up to {maxWmm} mm wide and {maxHmm} mm long. Whether it fits your printer is checked when you
-				print.
+				Up to {maxWmm} mm {round ? 'across' : `wide and ${maxHmm} mm long`}. Whether it fits your
+				printer is checked when you print.
 			</p>
 			<Dialog.Footer>
 				<Button type="button" variant="outline" onclick={() => (customOpen = false)}>Cancel</Button>

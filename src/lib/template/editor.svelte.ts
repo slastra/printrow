@@ -63,6 +63,20 @@ const INTERN_PREFIX = '@interned:';
  * Every mutation goes through commit(), which owns the history/autosave
  * bookkeeping — mutators never call pushHistory/scheduleSave by hand.
  */
+
+/**
+ * A template set to feed its left edge first on a printer that cannot rotate
+ * would be checked for fit by its height while the driver prints it top
+ * first. `setPrinter` clears it for live changes; this covers a template that
+ * arrives that way, from a file or an older save.
+ */
+function withUsableDirection(t: Template): Template {
+	if (t.printDirection === 'left' && !MODELS[t.printer].features.direction) {
+		return { ...t, printDirection: 'top' };
+	}
+	return t;
+}
+
 export class EditorState {
 	template = $state<Template>(blankTemplate());
 	selectedIds = $state<string[]>([]);
@@ -181,7 +195,7 @@ export class EditorState {
 	 * over this one.
 	 */
 	private adopt(t: Template) {
-		this.template = t;
+		this.template = withUsableDirection(t);
 		this.selectedIds = [];
 		this.labelSelected = false;
 		this.past = [];
@@ -313,7 +327,7 @@ export class EditorState {
 		);
 		const parsed = TemplateSchema.safeParse(revived);
 		if (!parsed.success) return;
-		this.template = parsed.data;
+		this.template = withUsableDirection(parsed.data);
 		this.selectedIds = this.selectedIds.filter((id) =>
 			parsed.data.elements.some((e) => e.id === id)
 		);
@@ -500,7 +514,7 @@ export class EditorState {
 
 	/**
 	 * Whether the label fits the selected printer's head, and why not when it
-	 * does not. Read by the label panel and again before a job starts, because
+	 * does not. Read by the Print dialog and again before a job starts, because
 	 * a template that does not fit cannot be rasterized at all.
 	 */
 	get fit(): { fits: boolean; across: number; reason?: string } {
@@ -534,6 +548,8 @@ export class EditorState {
 	fitToPrinter() {
 		if (this.fit.fits) return;
 		const mm = stockWidthMm(this.model);
+		// shrinking one axis of a circle would leave a pill: shrink it whole
+		if (this.isRound) return this.setDiameter(mm);
 		const { width, height } = this.template;
 		if (this.template.printDirection === 'left') {
 			this.setMedia(width / DOTS_PER_MM, mm);

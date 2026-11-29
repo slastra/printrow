@@ -7,6 +7,7 @@
 	import { MODELS, MODEL_LIST, stockWidthMm, type PrinterId } from '#lib/printer/models.js';
 	import type { RfidInfo } from '@slastra/nblib';
 	import { parseRowSpec, describeRows } from '#lib/template/rows.js';
+	import type { Template } from '#lib/template/schema.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -90,12 +91,20 @@
 		}
 	}
 
-	async function run(builds: (() => Promise<HTMLCanvasElement>)[]) {
+	/**
+	 * Run a job. Each entry builds one label from a template snapshot taken
+	 * when the job starts: labels are rendered one at a time while it runs,
+	 * and an undo, an edit or another template opened mid-batch must not leak
+	 * into the labels still to come.
+	 */
+	async function run(makeBuilds: (template: Template) => (() => Promise<HTMLCanvasElement>)[]) {
+		const template = $state.snapshot(editor.template) as Template;
+		const builds = makeBuilds(template);
 		try {
 			const done = await printer.printJob(builds, {
 				density,
 				labelType,
-				direction: editor.template.printDirection
+				direction: template.printDirection
 			});
 			if (done === builds.length) {
 				toast.success(done === 1 ? 'Label printed' : `Printed ${done} labels`);
@@ -107,11 +116,11 @@
 		}
 	}
 
-	const build = (row: Record<string, string> | undefined) => () =>
-		buildPrintCanvas(editor.template, data.valuesFor(row));
+	const build = (template: Template, row: Record<string, string> | undefined) => () =>
+		buildPrintCanvas(template, data.valuesFor(row));
 
 	/** Print row N always uses the row's real values, whatever the preview toggle. */
-	const printOne = () => run([build(data.previewRow)]);
+	const printOne = () => run((t) => [build(t, data.previewRow)]);
 
 	// --- copies ----------------------------------------------------------------
 	//
@@ -126,12 +135,14 @@
 		// one render shared by every copy: the label has no row to vary by, so
 		// rasterizing it per copy would spend the whole batch drawing the same
 		// thing
-		const once = build(undefined);
-		let canvas: Promise<HTMLCanvasElement> | undefined;
-		run(Array.from({ length: copyCount }, () => () => (canvas ??= once())));
+		run((t) => {
+			const once = build(t, undefined);
+			let canvas: Promise<HTMLCanvasElement> | undefined;
+			return Array.from({ length: copyCount }, () => () => (canvas ??= once()));
+		});
 	};
 
-	const printBatch = () => run(data.rows.map((row) => build(row)));
+	const printBatch = () => run((t) => data.rows.map((row) => build(t, row)));
 
 	// --- subset --------------------------------------------------------------
 
@@ -139,7 +150,7 @@
 	const selection = $derived(parseRowSpec(spec, data.rows.length));
 	const count = $derived(selection.indices.length);
 
-	const printSubset = () => run(selection.indices.map((i) => build(data.rows[i])));
+	const printSubset = () => run((t) => selection.indices.map((i) => build(t, data.rows[i])));
 </script>
 
 {#snippet fitWarning()}

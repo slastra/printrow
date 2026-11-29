@@ -148,3 +148,25 @@ describe('switching templates', () => {
 		expect(ed.canRedo).toBe(false);
 	});
 });
+
+describe('fitting a printer', () => {
+	test('resizing a round label that is too big keeps it round', () => {
+		ed.setPrinter('b1');
+		ed.setDiameter(60);
+		expect(ed.isRound).toBe(true);
+		expect(ed.fit.fits).toBe(false);
+		ed.fitToPrinter();
+		expect(ed.isRound).toBe(true);
+		expect(ed.diameterMm).toBe(50);
+	});
+
+	test('a left-edge feed is dropped from a template for a printer that cannot rotate', async () => {
+		await ed.importFile(toJson({ ...blankTemplate(), printer: 'y43', printDirection: 'left' }));
+		expect(ed.template.printDirection).toBe('top');
+	});
+
+	test('but kept for the B1, which can', async () => {
+		await ed.importFile(toJson({ ...blankTemplate(), printer: 'b1', printDirection: 'left' }));
+		expect(ed.template.printDirection).toBe('left');
+	});
+});

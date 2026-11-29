@@ -12,7 +12,7 @@ import { MODELS, type PrinterId, type PrintDirection } from './models';
  * Reactive shell over whichever protocol library is driving.
  *
  * The framing, chunking, pacing and job orchestration all live behind the
- * driver seam — the two printers are shaped nothing alike below it. What stays
+ * driver seam, and the printers are shaped nothing alike below it. What stays
  * here is the part that is genuinely this app's: Svelte state the components
  * can bind to, and the Tailwind class for the status dot.
  */
@@ -29,6 +29,33 @@ class PrinterState {
 
 	private link: PrinterLink | null = null;
 	private aborter: AbortController | null = null;
+	/**
+	 * Every request to the printer runs through this one chain. The Y50P and
+	 * B1 links each wait for a single reply at a time, so a Refresh or a print
+	 * landing while the connect's own status read is still out would orphan
+	 * that read, and the connect would never finish.
+	 */
+	private queue: Promise<unknown> = Promise.resolve();
+
+	private exclusive<T>(task: () => Promise<T>): Promise<T> {
+		const run = this.queue.then(task);
+		this.queue = run.catch(() => {});
+		return run;
+	}
+
+	/**
+	 * Forget the connection, but only if `link` is still the current one: a
+	 * drop from an older link must not wipe a newer connection.
+	 */
+	private reset(link: PrinterLink | null) {
+		if (link !== this.link) return;
+		this.link = null;
+		this.connected = false;
+		this.deviceName = null;
+		this.status = null;
+		this.connectedTo = null;
+		this.versions = null;
+	}
 
 	// Split, because the two failure modes need different fixes: a missing API
 	// means wrong browser (or a Linux flag), an insecure context means the
@@ -68,19 +95,21 @@ class PrinterState {
 
 	async connect(id: PrinterId) {
 		const driver: PrinterDriver = DRIVERS[id];
-		this.link = await driver.connect(() => {
-			this.connected = false;
-			this.status = null;
-			this.connectedTo = null;
-			this.versions = null;
-			this.link = null;
-		});
-		this.deviceName = this.link.deviceName;
+		// the callback can fire before connect() returns, so it resets whichever
+		// link it was handed rather than whatever `this.link` is by then
+		let link: PrinterLink | null = null;
+		link = await driver.connect(() => this.reset(link));
+		this.link = link;
+		this.deviceName = link.deviceName;
 		this.connected = true;
 		this.connectedTo = id;
 		await this.readStatus();
 		// informational only: a printer that will not say is still one that prints
-		this.versions = (await this.link.readVersions?.().catch(() => null)) ?? null;
+		const versions = await this.exclusive(
+			() => link.readVersions?.() ?? Promise.resolve(null)
+		).catch(() => null);
+		// the printer may have dropped while it answered
+		if (this.link === link) this.versions = versions;
 	}
 
 	/**
@@ -92,8 +121,15 @@ class PrinterState {
 		return this.connected && this.status?.tagRead === false;
 	}
 
+	/**
+	 * Drop the connection. The state is reset here rather than left to the
+	 * driver's disconnect callback, because nblib unhooks that callback before
+	 * it disconnects, so for the B1 it never fires.
+	 */
 	disconnect() {
-		this.link?.disconnect();
+		const link = this.link;
+		link?.disconnect();
+		this.reset(link);
 	}
 
 	/** Whether the connected printer can read the tag in its roll. */
@@ -106,13 +142,22 @@ class PrinterState {
 	 * tag" — from the caller's side those are the same answer.
 	 */
 	async readRfid(): Promise<RfidInfo | null> {
-		return (await this.link?.readRfid?.()) ?? null;
+		const link = this.link;
+		if (!link?.readRfid) return null;
+		return (await this.exclusive(() => link.readRfid!())) ?? null;
 	}
 
+	/** Never rejects: a status the printer could not give is unknown, not an error. */
 	async readStatus(): Promise<PrinterStatus | null> {
-		if (!this.link) return null;
-		this.status = await this.link.readStatus();
-		return this.status;
+		const link = this.link;
+		if (!link) return null;
+		const status = await this.exclusive(() => link.readStatus()).catch((): PrinterStatus => ({
+			ready: null,
+			text: 'unknown'
+		}));
+		if (this.link !== link) return null;
+		this.status = status;
+		return status;
 	}
 
 	cancel() {
@@ -128,17 +173,21 @@ class PrinterState {
 		builds: (() => Promise<HTMLCanvasElement>)[],
 		settings: { density: number; labelType: number; direction: PrintDirection }
 	): Promise<number> {
-		if (!this.link) throw new Error('no printer connected');
-		if (this.busy) throw new Error('a print job is already running');
+		const link = this.link;
+		if (!link) throw new Error('No printer connected');
+		if (this.busy) throw new Error('A print job is already running');
 		this.busy = true;
 		this.progress = { done: 0, total: builds.length };
-		this.aborter = new AbortController();
+		const aborter = new AbortController();
+		this.aborter = aborter;
 		try {
-			return await this.link.print(builds, {
-				...settings,
-				signal: this.aborter.signal,
-				onProgress: (done, total) => (this.progress = { done, total })
-			});
+			return await this.exclusive(() =>
+				link.print(builds, {
+					...settings,
+					signal: aborter.signal,
+					onProgress: (done, total) => (this.progress = { done, total })
+				})
+			);
 		} finally {
 			this.busy = false;
 			this.progress = null;
