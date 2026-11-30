@@ -1,0 +1,5 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "packages": { "bun": "1.4.4" },
+  "deploy": { "startCommand": "bun build/index.js" }
+}
